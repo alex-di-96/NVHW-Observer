@@ -3,8 +3,11 @@
 These are dated, author-reported measurements from the private HW_Tune lab.
 This distribution contains synthetic tests, not the original machine captures,
 proprietary libraries or laboratory workloads. The public unit suite does not
-independently reproduce these hardware results. They describe one CMP 50HX and
-must not be generalized to every TU102 board.
+independently reproduce these hardware results. Each result applies to the board, boot and driver described in its report.
+
+## 2026-12-17 update
+
+The [CMP 50HX comparison](research/2026-12-17-cmp50hx-fifo.md) covers SEC2, FIFO fault sources, pre-OS TOP observations and independent H.264 tests. [Selected measurements](research/2026-12-17-cmp50hx-fifo.json) include a GTX 1060 positive control.
 
 ## 2026-11-18 update
 
@@ -21,9 +24,9 @@ contains selected measurements, not raw captures. Public M1/M2 code is unchanged
 | Board offered by the owner | Role | Current project status |
 |---|---|---|
 | CMP 50HX / TU102 reference | Physical M1 and M2 qualification | M1 90/90 and M2 91/91 valid words, PCI restore and compute handoff verified on one board; other boards remain unqualified |
-| GTX 1060 | Architecture boundary and codec comparison | Pending exact PCI/chip/VBIOS identity |
+| GTX 1060 | Architecture boundary and codec comparison | Linux GP106 control passed four frames in each direction |
 | RTX 3070 | GeForce compute, codec and RT comparison | Pending exact PCI/chip/VBIOS identity |
-| CMP 70HX | Second CMP family comparison | Pending exact PCI/chip/VBIOS identity |
+| CMP 70HX | Second CMP family comparison | Linux 10de:248a control, H.264 unavailable on the tested board |
 
 Only the 50HX is currently installed. The Python inventory cannot enable a
 register profile. The separately built M1 EFI has one explicit 50HX profile

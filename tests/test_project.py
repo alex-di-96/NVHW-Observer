@@ -73,10 +73,22 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse(rows[1]['profile']['pci_candidates'])
 
     def test_pending_cards_cannot_match_or_enable_registers(self):
-        for profile in CATALOG[1:]:
-            self.assertIsNone(profile['pci_identity'])
+        for profile in CATALOG:
+            if profile['validation'] == 'pending_inventory':
+                self.assertIsNone(profile['pci_identity'])
             self.assertFalse(profile['register_profile_enabled'])
         self.assertFalse(identify({})['register_profile_enabled'])
+
+    def test_linux_references_require_both_ids_and_keep_registers_disabled(self):
+        for device, profile in [('1c02', 'gtx1060-candidate'), ('248a', 'cmp70hx-candidate')]:
+            with self.subTest(device=device):
+                identity = dict(vendor='10de', device=device, subsystem_vendor='10de',
+                                subsystem_device=device)
+                selected = identify(identity)
+                self.assertEqual(selected['pci_candidates'], [profile])
+                self.assertFalse(selected['register_profile_enabled'])
+                self.assertFalse(selected['board_and_rom_verified'])
+                self.assertEqual(identify(dict(identity, subsystem_device='1554'))['pci_candidates'], [])
 
     def test_inventory_cannot_be_promoted_to_functional_unlock(self):
         report = envelope('pci_inventory')

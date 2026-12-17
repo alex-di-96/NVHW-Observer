@@ -15,6 +15,8 @@ include docs/reference-results.md
 include docs/releasing.md
 include docs/research/2026-11-18-lifecycle-m3-summary.json
 include docs/research/2026-11-18-lifecycle-m3.md
+include docs/research/2026-12-17-cmp50hx-fifo.json
+include docs/research/2026-12-17-cmp50hx-fifo.md
 include docs/sources.md
 include docs/usage.md
 include legacy-v6-provenance.json
@@ -22,8 +24,10 @@ include public-files.txt
 include pyproject.toml
 include src/nvhw_observer/__init__.py
 include src/nvhw_observer/__main__.py
+include src/nvhw_observer/codec_top.py
 include src/nvhw_observer/functional.py
 include src/nvhw_observer/glx.py
+include src/nvhw_observer/h264.py
 include src/nvhw_observer/inventory.py
 include src/nvhw_observer/legacy_v6/__init__.py
 include src/nvhw_observer/legacy_v6/authority.py
@@ -33,7 +37,9 @@ include src/nvhw_observer/passive_m1.py
 include src/nvhw_observer/profiles.py
 include src/nvhw_observer/report.py
 include tests/test_authority.py
+include tests/test_codec_top.py
 include tests/test_glx.py
+include tests/test_h264.py
 include tests/test_m1.py
 include tests/test_m2.py
 include tests/test_observer.py
@@ -42,6 +48,9 @@ include tests/test_project.py
 include tests/test_qemu_plan.py
 include tests/test_release.py
 include tests/test_sha256.py
+include tools/codec_routes.c
+include tools/cuvid_create_matrix.c
+include tools/h264_create.c
 include tools/release.py
 include uefi/README.md
 include uefi/build.py

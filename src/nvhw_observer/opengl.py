@@ -69,18 +69,28 @@ def select_device(rows, bdf):
     return row
 
 
-def verify_pixels(raw, seed):
+def verify_pixels(raw, seed, *, save_frames=None):
     if len(raw) != WIDTH * HEIGHT * 4:
         raise ValueError('incomplete RGBA readback')
     expected = bytes(c for y in range(HEIGHT) for x in range(WIDTH)
                      for c in ((3*x+seed) % 256, (5*y+2*seed) % 256,
                                ((x ^ y)+7*seed) % 256, 255))
-    mismatches = sum(raw[i:i+4] != expected[i:i+4] for i in range(0, len(raw), 4))
-    return {'seed': seed, 'pixels_checked': WIDTH * HEIGHT,
-            'mismatched_pixels': mismatches,
-            'max_channel_error': max(abs(a-b) for a, b in zip(raw, expected)),
-            'rgba_sha256': hashlib.sha256(raw).hexdigest(),
-            'expected_sha256': hashlib.sha256(expected).hexdigest()}
+    mismatches = [i // 4 for i in range(0, len(raw), 4) if raw[i:i+4] != expected[i:i+4]]
+    result = {'seed': seed, 'pixels_checked': WIDTH * HEIGHT,
+              'mismatched_pixels': len(mismatches),
+              'first_mismatch_xy': [[i % WIDTH, i // WIDTH] for i in mismatches[:16]],
+              'max_channel_error': max(abs(a-b) for a, b in zip(raw, expected)),
+              'rgba_sha256': hashlib.sha256(raw).hexdigest(),
+              'expected_sha256': hashlib.sha256(expected).hexdigest()}
+    if save_frames is not None:
+        files = {'format': 'RGBA8', 'origin': 'lower-left', 'stride_bytes': WIDTH * 4}
+        for label, data in (('actual', raw), ('expected', expected)):
+            name = f'seed-{seed:d}-{label}.rgba'
+            with (save_frames / name).open('xb') as stream:
+                stream.write(data)
+            files[label] = name
+        result['files'] = files
+    return result
 
 
 class EGL:
@@ -117,7 +127,7 @@ class EGL:
         return value
 
 
-def render(egl, report, checkpoint):
+def render(egl, report, checkpoint, *, save_frames=None):
     def gl(name, result, *args):
         return egl.proc(name, result, *args)
     get_string = gl('glGetString', S, U)
@@ -191,7 +201,7 @@ def render(egl, report, checkpoint):
             gl('glReadPixels', None, I, I, I, I, U, U, P)(
                 0, 0, WIDTH, HEIGHT, 0x1908, 0x1401, pixels)
             check_gl('readback')
-            report['frames'].append(verify_pixels(bytes(pixels), seed))
+            report['frames'].append(verify_pixels(bytes(pixels), seed, save_frames=save_frames))
             checkpoint()
         report['boundaries']['readback_completed'] = True
         report['boundaries']['output_validated'] = all(
@@ -208,7 +218,7 @@ def render(egl, report, checkpoint):
             gl('glDeleteShader', None, U)(shader)
 
 
-def probe(bdf, emit):
+def probe(bdf, emit, *, core_version=(3, 3), save_frames=None):
     report = new_report(bdf)
     report['test'] = {'size': [WIDTH, HEIGHT], 'seeds': list(SEEDS),
                       'vertex_sha256': hashlib.sha256(VERTEX).hexdigest(),
@@ -301,13 +311,15 @@ def probe(bdf, emit):
             raise Unsupported('selected config is not exact non-multisampled RGBA8')
         surface = egl.check(egl.eglCreatePbufferSurface(
             display, config, (I * 5)(0x3057, WIDTH, 0x3056, HEIGHT, 0x3038)), 'pbuffer')
+        gl_major, gl_minor = core_version
+        report['egl']['requested_core_version'] = [gl_major, gl_minor]
         context = egl.check(egl.eglCreateContext(
-            display, config, None, (I * 7)(0x3098, 3, 0x30FB, 3, 0x30FD, 1, 0x3038)),
-            'OpenGL 3.3 core context')
+            display, config, None, (I * 7)(0x3098, gl_major, 0x30FB, gl_minor, 0x30FD, 1, 0x3038)),
+            f'OpenGL {gl_major}.{gl_minor} core context')
         egl.check(egl.eglMakeCurrent(display, surface, surface, context), 'make current')
         report['boundaries']['context_created'] = True
         checkpoint()
-        render(egl, report, checkpoint)
+        render(egl, report, checkpoint, save_frames=save_frames)
         report['functional_results']['opengl'] = {'status': 'pass', 'frames': len(SEEDS),
                                                   'pixels_checked': WIDTH * HEIGHT * len(SEEDS)}
     except Unsupported as exc:
@@ -335,4 +347,5 @@ def probe(bdf, emit):
 
 if __name__ == '__main__':
     probe(sys.argv[1], lambda report, final: print(
-        json.dumps({'report': report, 'final': final}), flush=True))
+        json.dumps({'report': report, 'final': final}), flush=True),
+        save_frames=Path(sys.argv[2]) if len(sys.argv) > 2 else None)

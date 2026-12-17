@@ -8,6 +8,8 @@ work** separate. Development preview **0.2.0.dev0** for Linux; Python 3.10+.
 | Included | What it establishes |
 |---|---|
 | PCI inventory | Device and driver identity from sysfs; multiple GPUs supported |
+| H.264 and RM discovery | Independent CUVID and NVENC frame tests, optional engine, MMU and PCIe queries |
+| Offline codec TOP analysis | Compare engine routing from saved pre-OS observations |
 | Offline v6 and M1/M2 decoders | Completeness, build identity, read validity and PCI restoration |
 | NVIDIA EGL/OpenGL test | Two rendered images checked against a CPU reference |
 | GLX + optional CUDA exchange | Current-context PCI identity and a validated 64 KiB buffer round trip |
@@ -17,7 +19,7 @@ work** separate. Development preview **0.2.0.dev0** for Linux; Python 3.10+.
 engines, hardware RT and OpenGL remain separate result fields. A successful
 capture or render cannot turn unmeasured features into PASS.
 
-Latest lab update: [five-phase M3 results and research directions](docs/research/2026-11-18-lifecycle-m3.md) (2026-11-18), with a [structured summary](docs/research/2026-11-18-lifecycle-m3-summary.json). This is a research report; the public M1/M2 code is unchanged.
+**17 December 2026 · Help compare TU102 and GA104.** On a CMP 50HX, SEC2 was missing from the application engine list but still had an MMU source ID. Video engines returned 0x57. We are looking for a four-frame H.264 comparison on an RTX 2080 Ti or a Turing Quadro RTX 6000. [Findings](docs/research/2026-12-17-cmp50hx-fifo.md) · [Linux comparison kit](https://github.com/alex-di-96/NVHW-Observer/releases/tag/findings-2026-12-17) · [Earlier M3 results](docs/research/2026-11-18-lifecycle-m3.md)
 
 ## Install and try
 
@@ -55,8 +57,8 @@ on an existing X session are documented in [the command reference](docs/usage.md
 
 EFI profiles were qualified on **one CMP 50HX / TU102 board and ROM**.
 Selection checks PCI/subsystem, BOOT0 and PROM identity; a marketing name or
-matching chip alone is insufficient. GTX 1060, RTX 3070 and CMP 70HX comparisons
-are planned, not validated support.
+matching chip alone is insufficient. The Linux tests also have GTX 1060 and CMP 70HX controls.
+The RTX 3070 comparison remains open.
 
 The public EFI source has no GPU MMIO write/reset interface. It may temporarily
 enable PCI MEMORY decoding, restores that bit and verifies the result. It then

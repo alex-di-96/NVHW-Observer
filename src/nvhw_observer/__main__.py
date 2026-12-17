@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import sys
 from .inventory import collect
+from .codec_top import PROFILES
 from .profiles import CATALOG
 from .report import envelope, validate
 from . import __version__
@@ -42,7 +43,26 @@ def main(argv=None):
     gl.add_argument('--display', help='existing X display for GLX')
     gl.add_argument('--provider', help='NVIDIA PRIME provider, e.g. NVIDIA-G0')
     gl.add_argument('--interop', action='store_true', help='also validate GL/CUDA buffer round trip (GLX)')
+    gl.add_argument('--save-frames', type=Path, metavar='DIR',
+                    help='save each EGL readback and CPU reference as RGBA8 in a new directory')
     gl.add_argument('--output', type=Path)
+    h264 = sub.add_parser('test-h264', help='verify four H.264 frames with explicit CUVID and NVENC')
+    h264.add_argument('--bdf', required=True, help='full NVIDIA PCI BDF')
+    h264.add_argument('--sample', required=True, type=Path, help='640x480 8-bit 4:2:0 elementary H.264')
+    h264.add_argument('--output', type=Path)
+    h264.add_argument('--uefi-top', type=Path, help='pair with an EFI TOP log using the Linux nvhw_run= boot marker')
+    h264.add_argument('--top-profile', choices=tuple(PROFILES))
+    h264.add_argument('--rm-helper', type=Path, metavar='EXECUTABLE',
+                      help='also collect NVIDIA RM engine, class and runlist evidence with codec_routes')
+    h264.add_argument('--rm-extended', action='store_true',
+                      help='include PCIe and all R580 video engine types (missing MMU routes can log NVRM messages)')
+    top = sub.add_parser('analyze-codec-top', help='decode a pre-OS codec device-table capture')
+    top.add_argument('--profile', required=True, choices=tuple(PROFILES))
+    top.add_argument('log', type=Path)
+    top.add_argument('--run-id', required=True, help='32 hexadecimal digits from the paired Linux run')
+    top.add_argument('--routing', action='store_true',
+                     help='include valid TOP fault IDs and interrupt/reset bit indices')
+    top.add_argument('--output', type=Path)
     log = sub.add_parser('analyze-v6', help='offline archived TU102 v6 log analysis')
     log.add_argument('log', type=Path)
     log.add_argument('--efi-sha256', required=True, type=sha_arg)
@@ -54,20 +74,55 @@ def main(argv=None):
     passive.add_argument('--output', type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'test-opengl':
+        if args.command == 'analyze-codec-top':
+            from .codec_top import parse
+            value = parse(args.log.read_bytes(), args.run_id, args.profile, routing=args.routing)
+            emit(value, args.output)
+            return 2 if value.get('status') == 'unavailable' else 0
+        if args.command in ('test-opengl', 'test-h264'):
             from .functional import run_opengl
+            pair = None
+            if args.command == 'test-h264':
+                from .h264 import finish_pair, prepare_pair, run_h264
+                if args.rm_extended and args.rm_helper is None:
+                    raise ValueError('--rm-extended requires --rm-helper')
+                if bool(args.uefi_top) != bool(args.top_profile):
+                    raise ValueError('--uefi-top and --top-profile must be provided together')
+                if args.uefi_top:
+                    pair = prepare_pair(args.bdf, args.uefi_top, args.top_profile)
+            elif args.save_frames is not None:
+                if args.backend != 'egl':
+                    raise ValueError('--save-frames requires the EGL backend')
+                if args.save_frames.exists() or args.save_frames.is_symlink() or args.save_frames == args.output:
+                    raise ValueError('--save-frames needs a new directory distinct from --output')
             # Reserve the output before any GPU work; refuse existing evidence.
             stream = args.output.open('x', encoding='utf-8') if args.output else None
             try:
-                value = run_opengl(args.bdf, args.timeout, args.backend, args.display, args.provider, args.interop)
+                if args.command == 'test-h264':
+                    value = run_h264(args.bdf, args.sample, args.rm_helper, rm_extended=args.rm_extended)
+                    if pair:
+                        try:
+                            finish_pair(value, *pair)
+                        except (OSError, ValueError) as exc:
+                            value = {'schema': 'nvhw.h264.pair-error.v1', 'requested_bdf': args.bdf,
+                                     'error': str(exc)}
+                    passed = 'functional_results' in value and all(
+                        r['status'] == 'pass' for r in value['functional_results'].values())
+                    if pair and value.get('uefi_top', {}).get('status') == 'unavailable':
+                        passed = False
+                    if args.rm_helper:
+                        passed = passed and value['stages'].get('rm_routes', {}).get('status') == 'ok'
+                else:
+                    value = run_opengl(args.bdf, args.timeout, args.backend, args.display,
+                                       args.provider, args.interop, save_frames=args.save_frames)
+                    passed = value['functional_results']['opengl']['status'] == 'pass'
+                    if args.interop:
+                        passed = passed and value.get('gl_cuda_interop', {}).get('status') == 'pass'
                 if stream:
                     json.dump(value, stream, indent=2, ensure_ascii=False)
                     stream.write('\n')
                 else:
                     emit(value, None)
-                passed = value['functional_results']['opengl']['status'] == 'pass'
-                if args.interop:
-                    passed = passed and value.get('gl_cuda_interop', {}).get('status') == 'pass'
                 return 0 if passed else 2
             finally:
                 if stream:

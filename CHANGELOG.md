@@ -1,5 +1,12 @@
 # Changelog
 
+## Codec diagnostics — 2026-12-17
+
+- Added independent CUVID and NVENC frame tests with optional RM class, FIFO source and PCIe observations.
+- Added optional EGL readback and matching CPU reference files with `test-opengl --save-frames DIR`.
+- Added offline TOP analysis and PCI identities for Linux controls. The EFI profiles are unchanged.
+- Published the [CMP 50HX results](docs/research/2026-12-17-cmp50hx-fifo.md) and [machine-readable measurements](docs/research/2026-12-17-cmp50hx-fifo.json).
+
 ## Research update — 2026-11-18
 
 - Published the five-phase laboratory M3 result and a structured measurement summary.

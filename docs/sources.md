@@ -94,3 +94,9 @@ compute, OpenGL/interop, rendered ray-tracing output and CUDA-assisted JPEG
 decoding are recorded separately from the execution backend. Contributions
 should preserve that distinction and cite the exact source revision or capture
 that supports a new result.
+
+## December 2026 codec observations
+
+- [NVIDIA R580 GPU controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080gpu.h) and [engine type definitions](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/class/cl2080_notification.h) define the public queries and the noncontiguous NVENC IDs.
+- [R580 FIFO lookup and comparison notes](research/2026-12-17-cmp50hx-fifo.md#why-compare-these-queries) link each observation to its driver source.
+- [FFmpeg nv-codec-headers 13.0](https://github.com/FFmpeg/nv-codec-headers/tree/n13.0.19.0) supplies the headers for the optional CUVID creation probes.

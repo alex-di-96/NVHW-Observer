@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -74,14 +75,63 @@ class OpenGLTests(unittest.TestCase):
         raw[4*1937+3] = 254
         result = verify_pixels(raw, 11)
         self.assertEqual(result['mismatched_pixels'], 1)
+        self.assertEqual(result['first_mismatch_xy'], [[17, 30]])
         self.assertEqual(result['max_channel_error'], 1)
         self.assertNotEqual(result['rgba_sha256'], result['expected_sha256'])
 
     def test_oracle_rejects_clear_only_stale_frame_and_truncation(self):
-        self.assertEqual(verify_pixels(bytes(64*64*4), 11)['mismatched_pixels'], 4096)
+        result = verify_pixels(bytes(64*64*4), 11)
+        self.assertEqual(result['mismatched_pixels'], 4096)
+        self.assertEqual(result['first_mismatch_xy'], [[x, 0] for x in range(16)])
         self.assertEqual(verify_pixels(self.reference(11), 83)['mismatched_pixels'], 4096)
         with self.assertRaises(ValueError):
             verify_pixels(bytes(64*64*4-1), 11)
+
+    def test_capture_preserves_both_readbacks_and_independent_references(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            for seed in (11, 83):
+                expected = self.reference(seed)
+                actual = expected.copy()
+                actual[63*256:63*256+32] = bytes(32)
+                frame = verify_pixels(actual, seed, save_frames=out)
+                self.assertEqual(frame['first_mismatch_xy'], [[x, 63] for x in range(8)])
+                self.assertEqual(frame['files']['origin'], 'lower-left')
+                self.assertEqual(frame['files']['stride_bytes'], 256)
+                for kind, data, key in (('actual', actual, 'rgba_sha256'),
+                                        ('expected', expected, 'expected_sha256')):
+                    saved = (out / frame['files'][kind]).read_bytes()
+                    self.assertEqual(saved, data)
+                    self.assertEqual(hashlib.sha256(saved).hexdigest(), frame[key])
+                with self.assertRaises(FileExistsError):
+                    verify_pixels(expected, seed, save_frames=out)
+                self.assertEqual((out / frame['files']['actual']).read_bytes(), actual)
+            self.assertEqual(len(list(out.iterdir())), 4)
+            self.assertNotIn('files', verify_pixels(expected, seed))
+
+    def test_capture_directory_reserved_before_worker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / 'new frames'
+            with patch('nvhw_observer.functional.subprocess.run', return_value=
+                       subprocess.CompletedProcess([], 1, b'', b'')) as worker:
+                run_opengl('0000:01:00.0', save_frames=out)
+                self.assertTrue(out.is_dir())
+                self.assertEqual(worker.call_args.args[0][-1], str(out))
+                with self.assertRaises(FileExistsError):
+                    run_opengl('0000:01:00.0', save_frames=out)
+                worker.assert_called_once()
+
+    def test_cli_rejects_reused_capture_or_glx_before_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'evidence.json'
+            with patch('nvhw_observer.functional.run_opengl') as probe, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                for backend, out in [('egl', folder), ('egl', str(output)), ('glx', folder+'/new')]:
+                    self.assertEqual(main(['test-opengl', '--bdf', '0000:01:00.0',
+                                           '--backend', backend, '--save-frames', out,
+                                           '--output', str(output)]), 2)
+                probe.assert_not_called()
+                self.assertFalse(output.exists())
 
     def test_timeout_preserves_boundary_and_never_infers_other_features(self):
         checkpoint = new_report('0000:01:00.0')

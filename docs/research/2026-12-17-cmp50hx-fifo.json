@@ -1,0 +1,534 @@
+{
+  "date_utc": "2026-12-17",
+  "cmp50hx": {
+    "target_verified": true,
+    "sample_sha256": "b33431c7ced8c588bd71a7c2c755d6af2a970c89c535bff3aa03e46b41318f0e",
+    "cpu_sha256": "1fe4e229bb31ad716a83965fb3e9e1e34b05e02a941dc5511d6796ec7eb4a6a4",
+    "cpu_distinct": 4,
+    "pci": {
+      "vendor": "10de",
+      "device": "1e09",
+      "subsystem_vendor": "10de",
+      "subsystem_device": "1554",
+      "revision": "a1"
+    },
+    "codecs": {
+      "nvenc": {
+        "failure_point": "nvenc_session_open",
+        "nvenc_status": 2,
+        "output_bytes": 0,
+        "status": "unsupported"
+      },
+      "nvdec": {
+        "failure_point": "cuvid_codec_support",
+        "output_bytes": 0,
+        "status": "unsupported"
+      }
+    },
+    "rm_status": "ok",
+    "stage_status": {
+      "stream": "ok",
+      "cpu_reference": "ok",
+      "driver_identity": "ok",
+      "rm_routes": "ok",
+      "cuvid": "error",
+      "nvenc": "error"
+    },
+    "driver": "580.178.04",
+    "module": "open",
+    "rm": {
+      "engine_list": {
+        "os_error": 0,
+        "rm_status": 0,
+        "nv2080_types": [
+          1,
+          9,
+          10,
+          11,
+          12,
+          13,
+          34
+        ]
+      },
+      "engines": {
+        "gr0": {
+          "nv2080_type": 1,
+          "listed": true,
+          "route": {
+            "os_error": 0,
+            "rm_status": 27,
+            "raw_runlist_id": null,
+            "runlist_id": null
+          },
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 6
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 0,
+            "id": 64
+          }
+        },
+        "ce2": {
+          "nv2080_type": 11,
+          "listed": true,
+          "route": {
+            "os_error": 0,
+            "rm_status": 27,
+            "raw_runlist_id": null,
+            "runlist_id": null
+          },
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 1
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 0,
+            "id": 17
+          }
+        },
+        "nvdec0": {
+          "nv2080_type": 19,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvenc0": {
+          "nv2080_type": 27,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "sec2": {
+          "nv2080_type": 38,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 0,
+            "id": 14
+          }
+        },
+        "nvdec1": {
+          "nv2080_type": 20,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec2": {
+          "nv2080_type": 21,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec3": {
+          "nv2080_type": 22,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec4": {
+          "nv2080_type": 23,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec5": {
+          "nv2080_type": 24,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec6": {
+          "nv2080_type": 25,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvdec7": {
+          "nv2080_type": 26,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvenc1": {
+          "nv2080_type": 28,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvenc2": {
+          "nv2080_type": 29,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        },
+        "nvenc3": {
+          "nv2080_type": 63,
+          "listed": false,
+          "route": null,
+          "classes": {
+            "os_error": 0,
+            "rm_status": 0,
+            "count": 0
+          },
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          }
+        }
+      },
+      "pcie": {
+        "gpu_caps": {
+          "index": 3,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 4537601
+        },
+        "root_caps": {
+          "index": 4,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 39955715
+        },
+        "board_caps": {
+          "index": 22,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 4537601
+        },
+        "gpu_status": {
+          "index": 7,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 272695616
+        },
+        "root_status": {
+          "index": 8,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 272698432
+        },
+        "board_status": {
+          "index": 23,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 272695616
+        },
+        "gen_info": {
+          "index": 45,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 4096
+        },
+        "board_gen_info": {
+          "index": 48,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 4096
+        },
+        "aslm": {
+          "index": 24,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 9
+        },
+        "width_switch_errors": {
+          "index": 25,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 0
+        },
+        "speed_switch_errors": {
+          "index": 26,
+          "os_error": 0,
+          "rm_status": 0,
+          "data": 0
+        }
+      }
+    }
+  },
+  "gtx1060_control": {
+    "target_verified": true,
+    "sample_sha256": "b33431c7ced8c588bd71a7c2c755d6af2a970c89c535bff3aa03e46b41318f0e",
+    "cpu_sha256": "1fe4e229bb31ad716a83965fb3e9e1e34b05e02a941dc5511d6796ec7eb4a6a4",
+    "cpu_distinct": 4,
+    "pci": {
+      "vendor": "10de",
+      "device": "1c02",
+      "subsystem_vendor": "10de",
+      "subsystem_device": "1c02",
+      "revision": "a1"
+    },
+    "codecs": {
+      "nvenc": {
+        "output_bytes": 115991,
+        "status": "pass",
+        "validated_frames": 4
+      },
+      "nvdec": {
+        "output_bytes": 1843200,
+        "status": "pass",
+        "validated_frames": 4
+      }
+    },
+    "rm_status": null,
+    "stage_status": {
+      "stream": "ok",
+      "cpu_reference": "ok",
+      "driver_identity": "ok",
+      "cuvid": "ok",
+      "nvenc": "ok",
+      "nvenc_readback": "ok"
+    },
+    "module": "proprietary"
+  },
+  "top_control_ids": {
+    "ce2": 17,
+    "gr0": 64,
+    "sec2": 14
+  },
+  "top_sha256_le_64_words": "7f15b0e70bc7d842c45f4523cf4fbcb78d6471b3e13ca3bf4d9e6e7a45209921",
+  "top_phases_matched": 4,
+  "top_nvdec_records": 0,
+  "top_nvenc_records": 0,
+  "copy_MBytes_per_second": {
+    "d2h": 837.76,
+    "h2d": 774.6
+  },
+  "api_trials": [
+    {
+      "phase": "idle1",
+      "h264_cuvid_create": {
+        "status": 801,
+        "handle_nonnull": false,
+        "frames_decoded": 0
+      },
+      "jpeg_cuvid_create": {
+        "status": 0,
+        "handle_nonnull": true,
+        "frames_decoded": 0
+      },
+      "nvenc_open_legacy": {
+        "status": 9,
+        "handle": false,
+        "max_api": 208
+      },
+      "nvenc_open_ex": {
+        "status": 2,
+        "handle": false,
+        "max_api": 208
+      }
+    },
+    {
+      "phase": "h2d",
+      "h264_cuvid_create": {
+        "status": 801,
+        "handle_nonnull": false,
+        "frames_decoded": 0
+      },
+      "jpeg_cuvid_create": {
+        "status": 0,
+        "handle_nonnull": true,
+        "frames_decoded": 0
+      },
+      "nvenc_open_legacy": {
+        "status": 9,
+        "handle": false,
+        "max_api": 208
+      },
+      "nvenc_open_ex": {
+        "status": 2,
+        "handle": false,
+        "max_api": 208
+      }
+    },
+    {
+      "phase": "d2h",
+      "h264_cuvid_create": {
+        "status": 801,
+        "handle_nonnull": false,
+        "frames_decoded": 0
+      },
+      "jpeg_cuvid_create": {
+        "status": 0,
+        "handle_nonnull": true,
+        "frames_decoded": 0
+      },
+      "nvenc_open_legacy": {
+        "status": 9,
+        "handle": false,
+        "max_api": 208
+      },
+      "nvenc_open_ex": {
+        "status": 2,
+        "handle": false,
+        "max_api": 208
+      }
+    },
+    {
+      "phase": "idle2",
+      "h264_cuvid_create": {
+        "status": 801,
+        "handle_nonnull": false,
+        "frames_decoded": 0
+      },
+      "jpeg_cuvid_create": {
+        "status": 0,
+        "handle_nonnull": true,
+        "frames_decoded": 0
+      },
+      "nvenc_open_legacy": {
+        "status": 9,
+        "handle": false,
+        "max_api": 208
+      },
+      "nvenc_open_ex": {
+        "status": 2,
+        "handle": false,
+        "max_api": 208
+      }
+    }
+  ],
+  "cv_eight_local_streams": {
+    "uncapped": {
+      "frames": 11520,
+      "sampled_seconds": 11.765215679999528,
+      "i915_pct": {
+        "video": 97.3907044090879,
+        "render": 25.954074468782903,
+        "video-enhance": 0.0,
+        "copy": 0.0
+      },
+      "fps_in_window": 779.2658211045995,
+      "fps_after_120": 779.1388906762418,
+      "gpu_samples": 11,
+      "mean_gpu_pct": 90.45454545454545,
+      "peak_temperature": 51
+    },
+    "paced": {
+      "frames": 11520,
+      "sampled_seconds": 18.84794561150011,
+      "i915_pct": {
+        "video": 60.59260602403153,
+        "render": 18.4443274914741,
+        "video-enhance": 0.0,
+        "copy": 0.0
+      },
+      "fps_in_window": 479.9830595543842,
+      "fps_after_120": 480.43737845182136,
+      "gpu_samples": 18,
+      "mean_gpu_pct": 64.66666666666667,
+      "peak_temperature": 51
+    }
+  }
+}

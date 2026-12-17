@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 import math
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -32,12 +33,15 @@ def new_report(bdf, kind='opengl_egl_device'):
                             'No codec, CUDA or hardware RT result inferred from OpenGL.']}
 
 
-def run_opengl(bdf, timeout=30, backend='egl', display=None, provider=None, interop=False):
+def run_opengl(bdf, timeout=30, backend='egl', display=None, provider=None, interop=False,
+               *, save_frames=None):
     bdf = bdf_arg(bdf)
     if not math.isfinite(timeout) or not 1 <= timeout <= 120:
         raise ValueError('timeout must be between 1 and 120 seconds')
     if backend not in ('egl', 'glx'):
         raise ValueError('backend must be egl or glx')
+    if save_frames is not None and backend != 'egl':
+        raise ValueError('frame capture requires the EGL backend')
     if backend == 'egl' and (display is not None or provider is not None or interop):
         raise ValueError('display, provider and interop options require the glx backend')
     kind = 'opengl_glx' if backend == 'glx' else 'opengl_egl_device'
@@ -47,6 +51,10 @@ def run_opengl(bdf, timeout=30, backend='egl', display=None, provider=None, inte
         for key in ('DISPLAY', 'WAYLAND_DISPLAY'):
             env.pop(key, None)
         command = [sys.executable, '-B', '-m', 'nvhw_observer.opengl', bdf]
+        if save_frames is not None:
+            directory = Path(save_frames).absolute()
+            directory.mkdir(mode=0o700)
+            command.append(str(directory))
     else:
         display = display or env.get('DISPLAY')
         if not display:

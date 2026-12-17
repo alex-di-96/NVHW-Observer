@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Linux userspace, NVIDIA R580 public headers. Each engine uses a separate GET
+// so an unsupported route cannot invalidate another engine's result.
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include "nvos.h"
+#include "nv_escape.h"
+#include "nv-ioctl-numbers.h"
+#include "class/cl0080.h"
+#include "class/cl2080.h"
+#include "class/cl2080_notification.h"
+#include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl2080/ctrl2080gpu.h"
+#include "ctrl/ctrl2080/ctrl2080bus.h"
+
+typedef struct { int os_error; NvU32 rm_status; } Result;
+
+static Result control(int fd, NvHandle client, NvHandle object, NvU32 cmd,
+                      void *params, size_t size)
+{
+    NVOS54_PARAMETERS req = {.hClient = client, .hObject = object, .cmd = cmd,
+                             .params = params, .paramsSize = size};
+    int rc = ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_CONTROL, NVOS54_PARAMETERS), &req);
+    return (Result){rc < 0 ? errno : 0, req.status};
+}
+
+static int ok(Result r) { return !r.os_error && !r.rm_status; }
+
+static NvHandle alloc_child(int fd, NvHandle root, NvHandle parent, NvU32 cls,
+                            void *params, size_t size)
+{
+    NVOS64_PARAMETERS req = {.hRoot = root, .hObjectParent = parent, .hClass = cls,
+                             .pAllocParms = params, .paramsSize = size};
+    if (ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_ALLOC, NVOS64_PARAMETERS), &req) < 0) {
+        perror("RM allocation");
+        return 0;
+    }
+    if (req.status) fprintf(stderr, "RM allocation 0x%x status=0x%x\n", cls, req.status);
+    return req.status ? 0 : req.hObjectNew;
+}
+
+static void print_status(Result r)
+{
+    printf("\"os_error\":%d,\"rm_status\":", r.os_error);
+    if (r.os_error) fputs("null", stdout);
+    else printf("%u", r.rm_status);
+}
+
+// Only these indices are queried. In particular, even a GET of LINK_ERRORS
+// clears status, so neither LINK_ERRORS nor any *_CLEAR index belongs here.
+static void link_info(int fd, NvHandle client, NvHandle sub)
+{
+    static const struct { const char *name; NvU32 index; } fields[] = {
+        {"gpu_caps", NV2080_CTRL_BUS_INFO_INDEX_PCIE_GPU_LINK_CAPS},
+        {"root_caps", NV2080_CTRL_BUS_INFO_INDEX_PCIE_ROOT_LINK_CAPS},
+        {"board_caps", NV2080_CTRL_BUS_INFO_INDEX_PCIE_BOARD_LINK_CAPS},
+        {"gpu_status", NV2080_CTRL_BUS_INFO_INDEX_PCIE_GPU_LINK_CTRL_STATUS},
+        {"root_status", NV2080_CTRL_BUS_INFO_INDEX_PCIE_ROOT_LINK_CTRL_STATUS},
+        {"board_status", NV2080_CTRL_BUS_INFO_INDEX_PCIE_BOARD_LINK_CTRL_STATUS},
+        {"gen_info", NV2080_CTRL_BUS_INFO_INDEX_PCIE_GEN_INFO},
+        {"board_gen_info", NV2080_CTRL_BUS_INFO_INDEX_PCIE_BOARD_GEN_INFO},
+        {"aslm", NV2080_CTRL_BUS_INFO_INDEX_PCIE_ASLM_STATUS},
+        {"width_switch_errors", NV2080_CTRL_BUS_INFO_INDEX_PCIE_LINK_WIDTH_SWITCH_ERROR_COUNT},
+        {"speed_switch_errors", NV2080_CTRL_BUS_INFO_INDEX_PCIE_LINK_SPEED_SWITCH_ERROR_COUNT}
+    };
+    fputs(",\"pcie\":{", stdout);
+    for (size_t i = 0; i < sizeof(fields)/sizeof(fields[0]); ++i) {
+        NV2080_CTRL_BUS_GET_INFO_V2_PARAMS q = {.busInfoListSize = 1};
+        q.busInfoList[0].index = fields[i].index;
+        Result r = control(fd, client, sub, NV2080_CTRL_CMD_BUS_GET_INFO_V2, &q, sizeof(q));
+        int valid = ok(r) && q.busInfoListSize == 1 && q.busInfoList[0].index == fields[i].index;
+        printf("%s\"%s\":{\"index\":%u,", i ? "," : "", fields[i].name, fields[i].index);
+        print_status(r);
+        fputs(",\"data\":", stdout);
+        if (valid) printf("%u", q.busInfoList[0].data);
+        else fputs("null", stdout);
+        fputc('}', stdout);
+    }
+    fputc('}', stdout);
+}
+
+static void engine(int fd, NvHandle client, NvHandle sub, NvU32 type,
+                   const NV2080_CTRL_GPU_GET_ENGINES_V2_PARAMS *list, int list_valid, int extended)
+{
+    int found = 0;
+    for (unsigned i = 0; list_valid && i < list->engineCount; i++)
+        if (list->engineList[i] == type) found = 1;
+    printf("{\"nv2080_type\":%u,\"listed\":%s,\"route\":", type,
+           list_valid ? (found ? "true" : "false") : "null");
+    if (found) {
+        NV2080_CTRL_GPU_GET_ENGINE_RUNLIST_PRI_BASE_PARAMS q = {0};
+        q.engineList[0] = type;
+        q.runlistId[0] = NV2080_CTRL_GPU_GET_ENGINE_RUNLIST_INVALID;
+        Result r = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_ENGINE_RUNLIST_PRI_BASE,
+                           &q, sizeof(q));
+        fputc('{', stdout);
+        print_status(r);
+        fputs(",\"raw_runlist_id\":", stdout);
+        if (ok(r)) printf("%u", q.runlistId[0]);
+        else fputs("null", stdout);
+        fputs(",\"runlist_id\":", stdout);
+        if (ok(r) && q.runlistId[0] != NV2080_CTRL_GPU_GET_ENGINE_RUNLIST_INVALID &&
+            q.runlistId[0] != NV2080_CTRL_GPU_GET_ENGINE_RUNLIST_ERROR)
+            printf("%u", q.runlistId[0]);
+        else fputs("null", stdout);
+        fputc('}', stdout);
+    } else fputs("null", stdout);
+
+    // A null list asks for the published class count, independently of GET_ENGINES_V2.
+    NV2080_CTRL_GPU_GET_ENGINE_CLASSLIST_PARAMS cls = {.engineType = type};
+    Result r = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_ENGINE_CLASSLIST, &cls, sizeof(cls));
+    fputs(",\"classes\":{", stdout);
+    print_status(r);
+    fputs(",\"count\":", stdout);
+    if (ok(r)) printf("%u", cls.numClasses);
+    else fputs("null", stdout);
+    fputc('}', stdout);
+    if (extended) {
+        // This is a lookup of the MMU source ID. No fault is injected.
+        NV2080_CTRL_GPU_GET_ENGINE_FAULT_INFO_PARAMS f = {.engineType = type};
+        Result query = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_ENGINE_FAULT_INFO,
+                               &f, sizeof(f));
+        fputs(",\"fault_source\":{", stdout);
+        print_status(query);
+        fputs(",\"id\":", stdout);
+        if (ok(query)) printf("%u", f.mmuFaultId);
+        else fputs("null", stdout);
+        fputc('}', stdout);
+    }
+    fputc('}', stdout);
+}
+
+int main(int argc, char **argv)
+{
+    unsigned domain, bus, slot, fn;
+    char canonical[32], path[128], line[512], uuid[50] = "";
+    int minor = -1;
+    int extended = argc == 3 && !strcmp(argv[2], "--extended");
+    int link_only = argc == 3 && !strcmp(argv[2], "--link-only");
+    if ((argc != 2 && !extended && !link_only) || strlen(argv[1]) != 12 ||
+        sscanf(argv[1], "%4x:%2x:%2x.%1x", &domain, &bus, &slot, &fn) != 4 ||
+        slot > 31 || fn > 7) return 2;
+    snprintf(canonical, sizeof(canonical), "%04x:%02x:%02x.%x", domain, bus, slot, fn);
+    if (strcmp(canonical, argv[1])) return 2;
+
+    snprintf(path, sizeof(path), "/proc/driver/nvidia/gpus/%s/information", canonical);
+    FILE *info = fopen(path, "r");
+    if (!info) { perror("NVIDIA PCI information"); return 2; }
+    while (fgets(line, sizeof(line), info)) {
+        if (!strncmp(line, "GPU UUID:", 9)) sscanf(line + 9, "%49s", uuid);
+        if (!strncmp(line, "Device Minor:", 13)) sscanf(line + 13, "%d", &minor);
+    }
+    fclose(info);
+    if (minor < 0 || strlen(uuid) != 40 || strncmp(uuid, "GPU-", 4)) {
+        fputs("Missing NVIDIA PCI identity\n", stderr); return 2;
+    }
+    snprintf(path, sizeof(path), "/dev/nvidia%d", minor);
+    int fd = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
+    int gpu = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0 || gpu < 0) { perror("NVIDIA device"); return 2; }
+    if (ioctl(gpu, _IOWR(NV_IOCTL_MAGIC, NV_ESC_REGISTER_FD, int), &fd) < 0) {
+        perror("register device fd"); return 2;
+    }
+
+    NVOS21_PARAMETERS root = {0};
+    if (ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_ALLOC, NVOS21_PARAMETERS), &root) < 0) {
+        perror("RM client"); return 2;
+    }
+    if (root.status || !root.hObjectNew) {
+        fprintf(stderr, "RM client status=0x%x\n", root.status); return 2;
+    }
+    NvHandle client = root.hObjectNew;
+    NV0000_CTRL_GPU_GET_UUID_INFO_PARAMS id = {0};
+    memcpy(id.gpuUuid, uuid, strlen(uuid) + 1);
+    Result mapped = control(fd, client, client, NV0000_CTRL_CMD_GPU_GET_UUID_INFO, &id, sizeof(id));
+    if (!ok(mapped)) {
+        fprintf(stderr, "RM UUID lookup errno=%d status=0x%x\n", mapped.os_error, mapped.rm_status);
+        return 2;
+    }
+    NV0080_ALLOC_PARAMETERS dev = {.deviceId = id.deviceInstance};
+    NvHandle device = alloc_child(fd, client, client, NV01_DEVICE_0, &dev, sizeof(dev));
+    if (!device) return 2;
+    NV2080_ALLOC_PARAMETERS subparams = {.subDeviceId = id.subdeviceInstance};
+    NvHandle sub = alloc_child(fd, client, device, NV20_SUBDEVICE_0, &subparams, sizeof(subparams));
+    if (!sub) return 2;
+
+    if (link_only) {
+        printf("{\"schema\":\"nvhw.pcie.v1\",\"bdf\":\"%s\"", canonical);
+        link_info(fd, client, sub);
+        puts("}");
+        close(gpu);
+        close(fd);
+        return 0;
+    }
+
+    NV2080_CTRL_GPU_GET_ENGINES_V2_PARAMS list = {0};
+    Result r = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_ENGINES_V2, &list, sizeof(list));
+    if (ok(r) && list.engineCount > NV2080_GPU_MAX_ENGINES_LIST_SIZE) {
+        fputs("Invalid engine count\n", stderr); return 2;
+    }
+    printf("{\"schema\":\"nvhw.codec-routes.v1\",\"bdf\":\"%s\",\"engine_list\":{", canonical);
+    print_status(r);
+    fputs(",\"nv2080_types\":", stdout);
+    if (ok(r)) {
+        fputc('[', stdout);
+        for (unsigned i = 0; i < list.engineCount; i++)
+            printf("%s%u", i ? "," : "", list.engineList[i]);
+        fputc(']', stdout);
+    } else fputs("null", stdout);
+    fputs("},\"engines\":{", stdout);
+    const struct { const char *name; NvU32 type; } targets[] = {
+        {"gr0", NV2080_ENGINE_TYPE_GRAPHICS}, {"ce2", NV2080_ENGINE_TYPE_COPY2},
+        {"nvdec0", NV2080_ENGINE_TYPE_NVDEC0}, {"nvenc0", NV2080_ENGINE_TYPE_NVENC0}
+    };
+    for (size_t i = 0; i < sizeof(targets)/sizeof(targets[0]); i++) {
+        printf("%s\"%s\":", i ? "," : "", targets[i].name);
+        engine(fd, client, sub, targets[i].type, &list, ok(r), extended);
+    }
+    if (extended) {
+        // SEC2 may have a FIFO/MMU mapping without being listed for clients.
+        fputs(",\"sec2\":", stdout);
+        engine(fd, client, sub, NV2080_ENGINE_TYPE_SEC2, &list, ok(r), 1);
+        for (unsigned i = 1; i < NV2080_ENGINE_TYPE_NVDEC_SIZE; ++i) {
+            printf(",\"nvdec%u\":", i);
+            engine(fd, client, sub, NV2080_ENGINE_TYPE_NVDEC(i), &list, ok(r), 1);
+        }
+        // R580 NVENC3 is not contiguous with NVENC0..2.
+        for (unsigned i = 1; i < NV2080_ENGINE_TYPE_NVENC_SIZE; ++i) {
+            printf(",\"nvenc%u\":", i);
+            engine(fd, client, sub, NV2080_ENGINE_TYPE_NVENC(i), &list, ok(r), 1);
+        }
+    }
+    fputc('}', stdout);
+    if (extended) link_info(fd, client, sub);
+    puts("}");
+    close(gpu);
+    close(fd);
+    return ok(r) ? 0 : 2;
+}
