@@ -71,6 +71,49 @@ Use the H.264 test below to measure whether the engine produces output.
 
 This is an offline reader for existing captures. No EFI step is required for the Linux comparison.
 
+## Read GSP import records offline
+
+```sh
+nvhw-observer analyze-gsp-import kernel.log --output imports.json
+```
+
+This command accepts the HWTGSP1 diagnostic format for the R580.178.04
+control layouts. Supply a kernel log from one driver load. An ordinary
+driver log without these records has no import evidence. This parser
+does not load a module or send any GPU request.
+
+In `nvhw.gsp-import.v1`, inspect each record separately. Match GPU,
+boot, driver and firmware to your acquisition notes. The logger's GPU
+index alone does not identify a PCI device. `wire` denotes an RPC
+attempt and `cache` a local result. Check both transfer and handler
+status. Only a complete one-page wire response starting at index 0 can
+classify an instance-zero video row as `absent`, `flag_clear` or
+`flag_set`. Cache hits, failures and individual pages of a larger table
+leave video presence `unknown`. A missing FIFO record gives no result.
+
+The optional `rm_runlists` field uses R580 internal RM engine types
+1, 11, 29 and 37 for GR0, CE2, NVDEC0 and NVENC0. These are distinct
+from public NV2080 engine IDs. Compare them with the same four fields
+in [nvdriver's startup report](https://github.com/nvdriver/nvdriver/blob/330b01cf9bd50972a854e40d6b135a59b52a6c16/src/nvidia/kernel/ga10x.rs#L1898-L1973).
+A single matching row preserves its 32-bit runlist, including valid zero.
+A missing row is `absent`, more than one match is `ambiguous`, and
+0xffffffff is `invalid`. Incomplete and cached responses remain `unknown`.
+Use the descriptor-based video field separately to check the owner.
+
+The host-driven word is field 12 of each 100-byte FIFO entry. The
+descriptor identifies the owner independently of the queue number.
+Compare the separate constructed Falcon list and the result of
+`test-h264` on the same device. Successful import alone cannot establish
+codec execution. The raw log can contain local identifiers and should
+stay private.
+
+Each `gr_fields` item keeps the engine number, array slot, reported
+index and value together. For R580 the reported indices 7, 9, 29, 34
+and 35 represent shader pipes, shader pipe subunits, GPU cores, RT cores
+and Tensor cores. Compare by index for the same engine. Missing or
+duplicated indices cannot establish a unique count. The older
+`rt_counts` field remains available.
+
 ## Four-frame H.264 control
 
 The [December 17 comparison kit](https://github.com/alex-di-96/NVHW-Observer/releases/tag/findings-2026-12-17) includes the exact four-frame input used in the [TU102 report](research/2026-12-17-cmp50hx-fifo.md). Its compare.py produces a compact shareable record. Inspect full CLI output for boot IDs and local paths before posting.
@@ -112,9 +155,28 @@ source tree. Run from the Observer source directory.
 cc -std=c11 -O2 -I"$NVIDIA_SRC/src/common/sdk/nvidia/inc" \
    -I"$NVIDIA_SRC/src/nvidia/arch/nvalloc/unix/include" \
    tools/codec_routes.c -o codec-routes
+./codec-routes 0000:01:00.0 --gr-caps > host-gr-caps.json
+./codec-routes 0000:01:00.0 --classes > device-classes.json
 nvhw-observer test-h264 --bdf 0000:01:00.0 --sample control.h264 \
    --rm-helper ./codec-routes --output video-with-routes.json
 ```
+
+The optional `--classes` mode reads the ordered device-wide class list
+using R580 `NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2`. IDs are decimal.
+Failures and counts beyond the fixed array capacity yield `classes: null`
+and exit 2. An empty successful list yields `[]`. Keep both older and
+newer IDs when comparing boards. For example, one TU102 CMP exposed
+both C361 and C461 and both C36F and C46F. The presence of a class alone
+does not establish engine availability or successful frame processing.
+Use the regular per-engine counts and the H.264 test alongside this list.
+
+The optional `--gr-caps` mode reads five GR indices separately and
+queries BSP and MSENC capabilities on the selected GPU. Check each
+`os_error` and `rm_status`. Failed requests yield null data. A successful
+zero is a measured value. These are late host queries. The driver may
+serve them from cached state. Record the boot, device and driver load
+when comparing with an import log. A count alone cannot identify the
+execution backend used for ray tracing or video.
 
 The helper resolves the PCI device's UUID to the NVIDIA RM device and
 subdevice, then queries GR0, CE2, NVDEC0 and NVENC0. Each row records membership
@@ -164,6 +226,60 @@ the actual link speed and width in sysfs during traffic. The board and GPU
 fields can share a source on a single-GPU board. See the
 [R580 bus definitions](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080bus.h).
 
+### Sampling Falcon objects during the H.264 test
+
+Rebuild the R580 helper for this option. It includes the extended discovery
+above and runs three additional sets of queries, before CUVID, after CUVID
+and after NVENC. Each sample is taken outside the FFmpeg process.
+
+```sh
+nvhw-observer test-h264 --bdf 0000:01:00.0 --sample control.h264 \
+   --rm-helper ./codec-routes --rm-falcons --output video-falcons.json
+./codec-routes 0000:01:00.0 --falcons
+```
+
+The standalone command returns a single snapshot. In the full test, compare
+`falcons_before`, `falcons_after_decode` and `falcons_after_encode` in
+`stages`. The monotonic timestamps bracket each command on the Linux host.
+Each observation records three independent sources of information.
+
+- `constructed` preserves every field and the order of the rows returned by
+  the driver's constructed Falcon query. The row descriptors are opaque.
+- `architecture` requests the architecture for NVDEC0, PMU, NVENC0 and SEC2
+  individually using the [R580 Falcon controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080flcn.h).
+- `pmu_fault_source` requests the PMU fault source ID. A missing mapping may
+  add a kernel log message on each sample, even when PMU has a valid
+  architecture and appears in the constructed list.
+
+For a completed sequence, `falcon_rows_equal` compares the three ordered
+tables, including all five fields per row. A changed table yields `false`.
+A missing, invalid or failed table yields `null` and exit 2. Individual
+architecture and MMU query failures retain their status and a null value.
+The frame tests run independently of those observations. Matching snapshots
+leave transient changes inside an API call and earlier boot events unknown.
+
+The same report includes `falcon_comparison`. To recompute it from a saved
+report without a GPU, run
+
+```sh
+nvhw-observer analyze-falcons video-falcons.json --output comparison.json
+```
+
+The offline command accepts up to 2 MiB of JSON. It checks the verified target
+flag, PCI address and order of the five timed stages, and ignores stored
+comparisons. All available observations must use the same helper format.
+Older reports without architecture queries give `architecture_collected: false`.
+The output includes a digest of the original bytes and the checkpoint order.
+
+- `constructed.ordered_equal` includes row order. `contents_equal` ignores
+  order and counts duplicates. `changed_descriptors` identifies differences
+  in row content or multiplicity. Incomplete tables give null for all three.
+- Each architecture and PMU fault query has separate `[os_error, rm_status]`
+  and value series. Three matching errors can yield `status_equal: true` with
+  `values_equal: null`. A successful zero is a measured value.
+- Exit 0 means a comparison was produced. Exit 2 indicates invalid input or
+  an I/O error. Use the original frame results to evaluate codec execution.
+
 ### Direct CUVID decoder creation
 
 If FFmpeg stops at its codec-support check, the standalone Linux LP64 helper
@@ -198,6 +314,51 @@ fail this explicit check. Exit 2 covers invalid arguments and loading errors.
 Exit 3 covers missing symbols, different known builds, or a failed version
 requirement. Neither exit establishes a decoder failure. Review local paths
 before sharing stderr. The `--describe` command loads neither driver library.
+
+### Verify FFV1 on Vulkan compute
+
+This Linux test requires exactly one NVIDIA GPU bound to the NVIDIA driver.
+Supply an FFmpeg build with the FFV1 Vulkan encoder and decoder, plus an
+FFmpeg build with CPU FFV1 support. The two paths can refer to one binary.
+FFmpeg 9.1 was tested with the CPU reference provided by 6.1.1.
+
+```sh
+nvhw-observer test-vulkan-ffv1 --bdf 0000:01:00.0 \
+  --ffmpeg /path/to/ffmpeg --reference-ffmpeg /usr/bin/ffmpeg \
+  --output ffv1-compute.json
+```
+
+Use `--icd` for a different NVIDIA Vulkan ICD manifest location. The
+default is `/usr/share/vulkan/icd.d/nvidia_icd.json`. The probe generates
+four distinct 640×512 YUV420P frames in a temporary directory. The aligned
+height avoids an FFV1 version 3 subsampling restriction in the Vulkan encoder.
+One test decodes a CPU-produced stream on the GPU. The other independently
+encodes the input on the GPU for CPU decoding. Both require exact frame
+bytes, device identification and shader evidence. For full-length output,
+`matching_planes` reports one boolean per frame for each of Y, U and V.
+`distinct_frames` counts unique output frames. An unfamiliar FFmpeg
+log format may yield an unverified result. Exit 0 requires both directions.
+This test measures compute shaders. It does not establish Vulkan Video,
+NVDEC, NVENC, H.264 or real-time throughput.
+
+### Vulkan video profiles
+
+The Vulkan helper queries one NVIDIA PCI device for queue families and H.264
+Baseline, Main and High profiles (8-bit 4:2:0, progressive decode). It reports
+the driver's result for each profile and the coded extent limits on success.
+Without `VK_KHR_video_queue`, the helper can still report ordinary queue
+flags. It prints `video_ops=unqueried` for the omitted Vulkan Video property.
+Build it with Vulkan headers that include the ratified video encode extensions
+and the Vulkan loader. The optional Vulkan 1.3 queue check creates a logical
+device for one advertised queue family and immediately destroys it. Read the
+reported Vulkan status for the operation. Actual frame processing requires a
+separate workload.
+
+```sh
+cc -std=c11 -O2 tools/vk_h264_profiles.c -lvulkan -o vk-h264-profiles
+./vk-h264-profiles 0000:01:00.0
+./vk-h264-profiles 0000:01:00.0 --check-queue decode
+```
 
 ## OpenGL functional check
 

@@ -1,0 +1,322 @@
+{
+  "schema": "nvhw.tu102-video-comparison.v1",
+  "date_utc": "2026-12-19",
+  "board": {
+    "model": "CMP 50HX",
+    "chip": "TU102",
+    "pci": {
+      "vendor": "10de",
+      "device": "1e09",
+      "subsystem_vendor": "10de",
+      "subsystem_device": "1554",
+      "class": "030200",
+      "revision": "a1"
+    },
+    "module": "open",
+    "driver": "580.178.04",
+    "pre_os_compute": true
+  },
+  "device_classes": {
+    "v1_v2_equal": true,
+    "count": 81,
+    "sha256_le32": "38d31983f49f24421e8617f3ce1d3ccfbe96e3f660d2c5e92c7c2f5fe6f0f375",
+    "hex": [
+      "0100",
+      "0101",
+      "0002",
+      "0080",
+      "0005",
+      "0078",
+      "007e",
+      "0079",
+      "0081",
+      "003e",
+      "0071",
+      "0000",
+      "0041",
+      "0001",
+      "2080",
+      "000f",
+      "906f",
+      "90cc",
+      "83de",
+      "0090",
+      "b1cc",
+      "b2cc",
+      "900e",
+      "0020",
+      "0092",
+      "90ce",
+      "0076",
+      "00b1",
+      "0082",
+      "0083",
+      "00c2",
+      "003f",
+      "0004",
+      "2081",
+      "2082",
+      "208f",
+      "30f1",
+      "00db",
+      "402c",
+      "9010",
+      "a0bc",
+      "a0bd",
+      "0050",
+      "90cd",
+      "00e0",
+      "00fe",
+      "00da",
+      "c574",
+      "c365",
+      "9067",
+      "902d",
+      "90f1",
+      "844c",
+      "9072",
+      "90e7",
+      "90e6",
+      "9074",
+      "9096",
+      "c076",
+      "a06c",
+      "a080",
+      "a140",
+      "c369",
+      "0060",
+      "0040",
+      "0070",
+      "007d",
+      "5080",
+      "50a0",
+      "503b",
+      "503c",
+      "a081",
+      "a084",
+      "00de",
+      "c597",
+      "c46f",
+      "c5c0",
+      "c5b5",
+      "c461",
+      "c36f",
+      "c361"
+    ]
+  },
+  "engine_class_counts": {
+    "gr0": 6,
+    "ce2": 1,
+    "nvdec0": 0,
+    "nvenc0": 0
+  },
+  "h264": {
+    "sample_sha256": "b33431c7ced8c588bd71a7c2c755d6af2a970c89c535bff3aa03e46b41318f0e",
+    "cpu_distinct_frames": 4,
+    "falcon_rows_equal": true,
+    "cuvid": "cuvid_codec_support",
+    "decoded_bytes": 0,
+    "nvenc": "nvenc_session_open",
+    "nvenc_status": 2,
+    "bitstream_bytes": 0
+  },
+  "vulkan": {
+    "video_queue_extension": false,
+    "video_ops": null,
+    "compute_queue": true,
+    "graphics_queue": true,
+    "ffv1_v3": {
+      "decode": {
+        "status": "pass",
+        "matching_frames": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "matching_planes": {
+          "Y": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "U": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "V": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "distinct_frames": 4,
+        "frame_sha256": [
+          "a71f027253e97bee9e5674106866e83b0377daa40f42f3b576c17398ac46b932",
+          "ebd377e435afd09ac9b7be697cf1897b7cd0e515f1b220e9b70fea55f72d36d0",
+          "ad54d281cc756c34ede95c5e81796c31302c75cf14d295073151c151ca8fb0d3",
+          "0270549f3887ec46c4a9c6903ba551e14a0c08fcc3e8a77667fb0a4a7f2dc45a"
+        ],
+        "container_bytes": 21556
+      },
+      "encode": {
+        "status": "pass",
+        "matching_frames": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "matching_planes": {
+          "Y": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "U": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "V": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "distinct_frames": 4,
+        "frame_sha256": [
+          "a71f027253e97bee9e5674106866e83b0377daa40f42f3b576c17398ac46b932",
+          "ebd377e435afd09ac9b7be697cf1897b7cd0e515f1b220e9b70fea55f72d36d0",
+          "ad54d281cc756c34ede95c5e81796c31302c75cf14d295073151c151ca8fb0d3",
+          "0270549f3887ec46c4a9c6903ba551e14a0c08fcc3e8a77667fb0a4a7f2dc45a"
+        ],
+        "container_bytes": 24617
+      }
+    }
+  },
+  "earlier_fifo": [
+    {
+      "capture": "first",
+      "count": 8,
+      "rm_runlists": {
+        "gr0": {
+          "rm_engine": 1,
+          "status": "observed",
+          "runlist": 0
+        },
+        "ce2": {
+          "rm_engine": 11,
+          "status": "observed",
+          "runlist": 8
+        },
+        "nvdec0": {
+          "rm_engine": 29,
+          "status": "absent",
+          "runlist": null
+        },
+        "nvenc0": {
+          "rm_engine": 37,
+          "status": "absent",
+          "runlist": null
+        }
+      }
+    },
+    {
+      "capture": "live",
+      "count": 8,
+      "rm_runlists": {
+        "gr0": {
+          "rm_engine": 1,
+          "status": "observed",
+          "runlist": 0
+        },
+        "ce2": {
+          "rm_engine": 11,
+          "status": "observed",
+          "runlist": 8
+        },
+        "nvdec0": {
+          "rm_engine": 29,
+          "status": "absent",
+          "runlist": null
+        },
+        "nvenc0": {
+          "rm_engine": 37,
+          "status": "absent",
+          "runlist": null
+        }
+      }
+    }
+  ],
+  "yolo11n": {
+    "input": "8 variants of one 12 s H.264 clip, 1080p60, each looped 5 times",
+    "decoder": "CPU",
+    "inference": "TensorRT FP16, batch 16",
+    "runs": [
+      {
+        "frames": 28800,
+        "boxes": 227435,
+        "threads": 1,
+        "hash_matches": 28800,
+        "elapsed": 60.03685,
+        "fps_incl_start_end": 479.705,
+        "schedule_ms": {
+          "p50": 67.282,
+          "p95": 69.698,
+          "p99": 80.853,
+          "p100": 88.274
+        },
+        "over_100ms": 0,
+        "steady_fps": 479.994,
+        "per_12s_p95_ms": [
+          69.871,
+          69.838,
+          69.449,
+          69.827,
+          69.358
+        ],
+        "uncapped_fps_12s": [
+          674.053,
+          687.935,
+          687.704
+        ]
+      },
+      {
+        "frames": 28800,
+        "boxes": 227435,
+        "threads": 2,
+        "hash_matches": 28800,
+        "elapsed": 60.03686,
+        "fps_incl_start_end": 479.705,
+        "schedule_ms": {
+          "p50": 73.269,
+          "p95": 77.636,
+          "p99": 81.534,
+          "p100": 208.305
+        },
+        "over_100ms": 184,
+        "steady_fps": 480.061,
+        "per_12s_p95_ms": [
+          77.82,
+          77.072,
+          77.072,
+          78.193,
+          77.76
+        ],
+        "uncapped_fps_12s": [
+          679.519,
+          693.618,
+          687.972
+        ]
+      }
+    ]
+  }
+}

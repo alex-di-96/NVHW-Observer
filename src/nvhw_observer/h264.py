@@ -6,8 +6,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 from .codec_top import match_linux_capture
+from .falcon_compare import compare, unique_fields
 from .functional import bdf_arg
 from .inventory import read_identity
 
@@ -110,20 +112,66 @@ PCIE_FIELDS = {
 }
 
 
+def uint(v):
+    return type(v) is int and 0 <= v <= 0xffffffff
+
+
+def valid_field(value, present):
+    return uint(value) if present else value is None
+
+
+def succeeded(row):
+    if (not isinstance(row, dict) or not uint(row.get('os_error')) or 'rm_status' not in row
+            or not valid_field(row['rm_status'], row['os_error'] == 0)):
+        raise ValueError('invalid RM query status')
+    return not row['os_error'] and row['rm_status'] == 0
+
+
+FALCON_FIELDS = ('eng_desc', 'ctx_attr', 'ctx_buffer_size', 'addr_space_list', 'register_base')
+FALCON_STAGES = ('falcons_before', 'falcons_after_decode', 'falcons_after_encode')
+
+
+def validate_falcons(data, bdf, *, allow_legacy=False):
+    """Validate both independent GETs, including partial results."""
+    if (not isinstance(data, dict) or data.get('schema') != 'nvhw.falcons.v1'
+            or data.get('bdf') != bdf):
+        raise ValueError('Falcon helper returned the wrong format or target')
+    table = data.get('constructed')
+    available = succeeded(table)
+    rows = table.get('rows')
+    count = table.get('count')
+    if (not {'count', 'rows'} <= table.keys() or not valid_field(count, available)
+            or (not available and rows is not None)):
+        raise ValueError('inconsistent Falcon table status')
+    if available:
+        if count > 64 or not isinstance(rows, list) or len(rows) != count:
+            raise ValueError('invalid Falcon table size')
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != set(FALCON_FIELDS)
+                    or not all(map(uint, row.values()))):
+                raise ValueError('invalid Falcon row')
+    source = data.get('pmu_fault_source')
+    mapped = succeeded(source)
+    if (not uint(source.get('nv2080_type')) or source['nv2080_type'] != 41
+            or 'id' not in source or not valid_field(source['id'], mapped)):
+        raise ValueError('invalid PMU fault source')
+    if allow_legacy and 'architecture' not in data:
+        return available
+    kinds = {'nvdec0': 19, 'pmu': 41, 'nvenc0': 27, 'sec2': 38}
+    architectures = data.get('architecture')
+    if not isinstance(architectures, dict) or set(architectures) != set(kinds):
+        raise ValueError('incomplete Falcon architecture queries')
+    for name, kind in kinds.items():
+        row = architectures[name]
+        measured = succeeded(row)
+        if (not uint(row.get('nv2080_type')) or row['nv2080_type'] != kind
+                or 'value' not in row or not valid_field(row['value'], measured)):
+            raise ValueError(f'invalid {name} architecture')
+    return available
+
+
 def validate_routes(data, bdf, extended=False):
     """Check the v1 R580 helper record, keeping query failures distinct from zero."""
-    def uint(v):
-        return type(v) is int and 0 <= v <= 0xffffffff
-
-    def valid_field(value, present):
-        return uint(value) if present else value is None
-
-    def succeeded(row):
-        if (not isinstance(row, dict) or not uint(row.get('os_error')) or 'rm_status' not in row
-                or not valid_field(row['rm_status'], row['os_error'] == 0)):
-            raise ValueError('invalid RM query status')
-        return not row['os_error'] and row['rm_status'] == 0
-
     if (not isinstance(data, dict) or data.get('schema') != 'nvhw.codec-routes.v1'
             or data.get('bdf') != bdf or not isinstance(data.get('engines'), dict)):
         raise ValueError('route helper returned the wrong format or target')
@@ -214,7 +262,10 @@ def compare_frames(path, reference, max_error, mean_error):
     return {'status': 'pass' if valid else 'error', 'frames': frames}
 
 
-def run_h264(bdf, sample, rm_helper=None, *, rm_extended=False):
+def run_h264(bdf, sample, rm_helper=None, *, rm_extended=False, rm_falcons=False):
+    if rm_falcons and rm_helper is None:
+        raise ValueError('--rm-falcons requires --rm-helper')
+    rm_extended = rm_extended or rm_falcons
     if rm_extended and rm_helper is None:
         raise ValueError('--rm-extended requires --rm-helper')
     bdf = bdf_arg(bdf)
@@ -246,7 +297,11 @@ def run_h264(bdf, sample, rm_helper=None, *, rm_extended=False):
         work = Path(temp)
 
         def stage(name, command):
+            if rm_falcons:
+                start = time.monotonic_ns()
             step, output = invoke(command, work, env)
+            if rm_falcons:
+                step.update(start_monotonic_ns=start, end_monotonic_ns=time.monotonic_ns())
             report['stages'][name] = step
             return step, output
 
@@ -319,6 +374,24 @@ def run_h264(bdf, sample, rm_helper=None, *, rm_extended=False):
                 if step['status'] == 'ok':
                     step.update(status='error', error=str(exc))
 
+        def sample_falcons(name):
+            if not rm_falcons:
+                return
+            sample_step, payload = stage(name, [str(Path(rm_helper).resolve()), bdf, '--falcons'])
+            try:
+                observation = json.loads(payload, object_pairs_hook=unique_fields)
+                available = validate_falcons(observation, bdf)
+                if sample_step['status'] == 'timeout' or (available and sample_step['status'] != 'ok'):
+                    sample_step['error'] = 'Falcon helper and table status disagree'
+                    return
+                sample_step['observation'] = observation
+                if not available and sample_step['status'] == 'ok':
+                    sample_step.update(status='error', error='constructed Falcon list unavailable')
+            except (ValueError, RecursionError) as exc:
+                if sample_step['status'] == 'ok':
+                    sample_step.update(status='error', error=str(exc))
+
+        sample_falcons('falcons_before')
         step, _ = stage('cuvid', ff + ['-c:v', 'h264_cuvid', '-gpu', '0'] + decode + ['decoded.yuv'])
         decoded = work / 'decoded.yuv'
         step['output_bytes'] = decoded.stat().st_size if decoded.exists() else 0
@@ -329,9 +402,17 @@ def run_h264(bdf, sample, rm_helper=None, *, rm_extended=False):
         else:
             results['nvdec']['status'] = gpu_failure(step, 'nvdec')
 
+        sample_falcons('falcons_after_decode')
         step, _ = stage('nvenc', ff + ['-f', 'rawvideo', '-pixel_format', 'yuv420p', '-video_size', '640x480',
                                      '-framerate', '4', '-i', 'reference.yuv', '-frames:v', str(FRAMES),
                                      '-c:v', 'h264_nvenc', '-gpu', '0', '-qp', '0', '-f', 'h264', 'encoded.h264'])
+        sample_falcons('falcons_after_encode')
+        if rm_falcons:
+            snapshots = [report['stages'][label] for label in FALCON_STAGES]
+            observations = [item.get('observation') for item in snapshots]
+            report['falcon_comparison'] = compare(observations)
+            report['falcon_rows_equal'] = (report['falcon_comparison']['constructed']['ordered_equal']
+                                           if all(item['status'] == 'ok' for item in snapshots) else None)
         encoded = work / 'encoded.h264'
         step['output_bytes'] = encoded.stat().st_size if encoded.exists() else 0
         if step['output_bytes']:

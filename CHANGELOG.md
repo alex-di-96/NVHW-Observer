@@ -1,5 +1,12 @@
 # Changelog
 
+## TU102 classes and video measurements — 2026-12-19
+
+- Added `codec-routes --classes`, `--gr-caps` and `--falcons` for separate R580 observations.
+- Added `test-h264 --rm-falcons`, offline `analyze-falcons` and `analyze-gsp-import`.
+- Added `test-vulkan-ffv1` and a Vulkan H.264 queue helper that distinguishes an unqueried field from zero.
+- Published the [TU102 measurements](docs/research/2026-12-19-tu102-video.md) and [upstream credits](docs/sources.md#video-comparisons-and-community-credits).
+
 ## Codec diagnostics — 2026-12-17
 
 - Added independent CUVID and NVENC frame tests with optional RM class, FIFO source and PCIe observations.

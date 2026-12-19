@@ -1,7 +1,7 @@
 # Sources and acknowledgements
 
 This bibliography covers the development preview and the research that informed
-it, through **2026-11-17**. Thank you to the upstream authors and maintainers who
+it, through **2026-12-19**. Thank you to the upstream authors and maintainers who
 published source, specifications and reproducible experiments.
 
 Links with a commit or version identify the revision examined in our research;
@@ -100,3 +100,19 @@ that supports a new result.
 - [NVIDIA R580 GPU controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080gpu.h) and [engine type definitions](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/class/cl2080_notification.h) define the public queries and the noncontiguous NVENC IDs.
 - [R580 FIFO lookup and comparison notes](research/2026-12-17-cmp50hx-fifo.md#why-compare-these-queries) link each observation to its driver source.
 - [FFmpeg nv-codec-headers 13.0](https://github.com/FFmpeg/nv-codec-headers/tree/n13.0.19.0) supplies the headers for the optional CUVID creation probes.
+
+## Video comparisons and community credits
+
+Thank you to the engineers who shared implementation details, tests and results from real boards. These are the specific ideas we used in the December 19 comparison.
+
+| People and project | What we learned and how we applied it |
+|---|---|
+| [old-llm and the nvdriver team](https://github.com/nvdriver/nvdriver/pull/1894) · [ebjerk01's TU117 test](https://github.com/nvdriver/nvdriver/pull/1894#issuecomment-7839752637) | Comparing the local class mapping with the complete driver response prompted the same-boot TU102 V1/V2 check. We retained the older channel and usermode IDs. |
+| [ThingsCouldGetDicey](https://github.com/nvdriver/nvdriver/commit/ff295caa19b8d51adaf0afb09919487467b07d4d) · [agorevski's TU102 tree](https://github.com/agorevski/nvdriver-tu102-only/blob/d429660143b399cad4776045a038b765ec3bea2b/tools/cuda_nvdec_nvenc_bitstream_parity.c#L671-L688) | We found the PCI address round trip in the TU102 tree and traced the change to nvdriver. Our lab validated the selected CUDA device before starting YOLO. |
+| [ThingsCouldGetDicey's FIFO decoder](https://github.com/nvdriver/nvdriver/commit/ab73ca713251b1600566a307140bf3c6119b2afd) · [her2604d's CMP report](https://github.com/nvdriver/nvdriver/blob/a96b95a04c34a433b3941419e0cf1f0c3afda735/docs/FIELD-REPORT-cmp-50hx-tu102.md#L64-L68) | We report GR0, CE2, NVDEC0 and NVENC0 separately, including the difference between a missing entry and runlist ID zero. |
+| [jesdga95 in hicaonmb's Basalt Turing](https://github.com/hicaonmb/basalt-turing/commit/40e1e2b6ab89d0779b4779e7ccb3d547dec52a88) · [decoder selection](https://github.com/hicaonmb/basalt-turing/commit/5cd0bba63fff145a25f7b52aba4a87076ed96003) | The separate handling of interleaved chroma and the explicit decoder report informed our Y/U/V checks and the way we record CPU decoding. [IvanFogel's NV12 test](https://github.com/nvdriver/nvdriver/commit/eeca7a1c0855a7be02192db9537afe5bc39d729d) is a useful parallel example for lossy video. |
+| [RomanKern89's CMP video runtime](https://github.com/RomanKern89/cmp50-turing-video-runtime/blob/6d31dd9ed3b667f213b4659cc1b71aee1b4dd9d9/tve/wp/S1/verify_masters.py#L77-L131) | The independent output verifier inspired a separate replay of the lab's frame order, hashes and final detector outputs after timing. |
+| [Lynne and the FFmpeg Vulkan contributors](https://www.khronos.org/blog/video-encoding-and-decoding-with-vulkan-compute-shaders-in-ffmpeg) · [Khronos](https://www.khronos.org/) | The distinction between shader codecs and video queues motivated the two independent FFV1 checks. |
+| [NVIDIA VideoProcessingFramework contributors](https://github.com/NVIDIA/VideoProcessingFramework/blob/529fb192f22ec305b8b237ed9e6014e171339c81/samples/SampleTensorRTResnet.py#L1254) · [NVIDIA open GPU kernel modules](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia/src/kernel/gpu/device_ctrl.c#L55-L93) | The inference example helped us compare data paths. The R580 implementation shows that both class-list requests use the same underlying function. |
+
+The previous [comparison request](https://github.com/alex-di-96/NVHW-Observer/issues/1) also benefits from TU102 reference reports by [old-llm](https://github.com/nvdriver/nvdriver/blob/f965342da92a379d41116d03bfec4e1b6f420a43/docs/FIELD-REPORT-quadro-rtx6000-tu102-vfio.md#L117), [festeraeb](https://github.com/nvdriver/nvdriver/issues/1458) and [nodewright](https://github.com/nvdriver/nvdriver/issues/771#issuecomment-7663248325). Their configurations differ from ours.

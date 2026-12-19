@@ -16,8 +16,13 @@
 #include "class/cl2080.h"
 #include "class/cl2080_notification.h"
 #include "ctrl/ctrl0000/ctrl0000gpu.h"
+#include "ctrl/ctrl2080/ctrl2080flcn.h"
 #include "ctrl/ctrl2080/ctrl2080gpu.h"
 #include "ctrl/ctrl2080/ctrl2080bus.h"
+#include "ctrl/ctrl2080/ctrl2080gr.h"
+#include "ctrl/ctrl0080/ctrl0080gpu.h"
+#include "ctrl/ctrl0080/ctrl0080bsp.h"
+#include "ctrl/ctrl0080/ctrl0080msenc.h"
 
 typedef struct { int os_error; NvU32 rm_status; } Result;
 
@@ -50,6 +55,108 @@ static void print_status(Result r)
     printf("\"os_error\":%d,\"rm_status\":", r.os_error);
     if (r.os_error) fputs("null", stdout);
     else printf("%u", r.rm_status);
+}
+
+static void print_caps(Result status, const NvU8 *bytes, size_t count)
+{
+    print_status(status);
+    fputs(",\"caps_hex\":", stdout);
+    if (!ok(status)) {
+        fputs("null", stdout);
+        return;
+    }
+    putchar('"');
+    for (size_t i = 0; i < count; ++i) printf("%02x", (unsigned)bytes[i]);
+    putchar('"');
+}
+
+// A late host query has different provenance from a passive import log.
+// Ask for each index separately to retain partial results on older chips.
+static void gr_caps(int fd, NvHandle client, NvHandle device, NvHandle sub, const char *bdf)
+{
+    static const struct { const char *name; NvU32 index; } fields[] = {
+        {"shader_pipe_count", NV2080_CTRL_GR_INFO_INDEX_SHADER_PIPE_COUNT},
+        {"shader_pipe_sub_count", NV2080_CTRL_GR_INFO_INDEX_SHADER_PIPE_SUB_COUNT},
+        {"gpu_core_count", NV2080_CTRL_GR_INFO_INDEX_GPU_CORE_COUNT},
+        {"rt_core_count", NV2080_CTRL_GR_INFO_INDEX_RT_CORE_COUNT},
+        {"tensor_core_count", NV2080_CTRL_GR_INFO_INDEX_TENSOR_CORE_COUNT}
+    };
+    printf("{\"schema\":\"nvhw.gr-caps.v1\",\"bdf\":\"%s\",\"gr\":{", bdf);
+    for (size_t i = 0; i < sizeof(fields)/sizeof(*fields); ++i) {
+        NV2080_CTRL_GR_INFO info = {.index = fields[i].index};
+        NV2080_CTRL_GR_GET_INFO_PARAMS args = {.grInfoListSize = 1, .grInfoList = &info};
+        Result r = control(fd, client, sub, NV2080_CTRL_CMD_GR_GET_INFO, &args, sizeof(args));
+        printf("%s\"%s\":{\"index\":%u,", i ? "," : "", fields[i].name, fields[i].index);
+        print_status(r);
+        fputs(",\"value\":", stdout);
+        if (ok(r) && info.index == fields[i].index && args.grInfoListSize == 1)
+            printf("%u", info.data);
+        else fputs("null", stdout);
+        putchar('}');
+    }
+    NV0080_CTRL_BSP_GET_CAPS_PARAMS_V2 bsp = {0};
+    NV0080_CTRL_MSENC_GET_CAPS_V2_PARAMS msenc = {0};
+    fputs("},\"bsp\":{", stdout);
+    Result dec = control(fd, client, device, NV0080_CTRL_CMD_BSP_GET_CAPS_V2, &bsp, sizeof(bsp));
+    print_caps(dec, bsp.capsTbl, sizeof(bsp.capsTbl));
+    fputs("},\"msenc\":{", stdout);
+    Result enc = control(fd, client, device, NV0080_CTRL_CMD_MSENC_GET_CAPS_V2, &msenc, sizeof(msenc));
+    print_caps(enc, msenc.capsTbl, sizeof(msenc.capsTbl));
+    puts("},\"codec_execution\":\"not_measured\"}");
+}
+
+// The public constructed-object query is independent of the FIFO lookup.
+// Preserve row order and every field. A failed query must never look empty.
+static int falcons(int fd, NvHandle client, NvHandle sub, const char *bdf)
+{
+    NV2080_CTRL_GPU_GET_CONSTRUCTED_FALCON_INFO_PARAMS q = {0};
+    Result r = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_CONSTRUCTED_FALCON_INFO,
+                       &q, sizeof(q));
+    if (ok(r) && q.numConstructedFalcons > NV2080_CTRL_GPU_MAX_CONSTRUCTED_FALCONS) {
+        fputs("Invalid constructed Falcon count\n", stderr);
+        return 2;
+    }
+    printf("{\"schema\":\"nvhw.falcons.v1\",\"bdf\":\"%s\",\"constructed\":{", bdf);
+    print_status(r);
+    if (ok(r)) {
+        printf(",\"count\":%u,\"rows\":[", q.numConstructedFalcons);
+        for (NvU32 i = 0; i < q.numConstructedFalcons; ++i) {
+            const NV2080_CTRL_GPU_CONSTRUCTED_FALCON_INFO *row = &q.constructedFalconsTable[i];
+            printf("%s{\"eng_desc\":%u,\"ctx_attr\":%u,\"ctx_buffer_size\":%u,"
+                   "\"addr_space_list\":%u,\"register_base\":%u}", i ? "," : "",
+                   row->engDesc, row->ctxAttr, row->ctxBufferSize, row->addrSpaceList,
+                   row->registerBase);
+        }
+        fputc(']', stdout);
+    } else fputs(",\"count\":null,\"rows\":null", stdout);
+
+    // On TU102 PMU can be present in the above list with no FIFO mapping.
+    NV2080_CTRL_GPU_GET_ENGINE_FAULT_INFO_PARAMS f = {.engineType = NV2080_ENGINE_TYPE_PMU};
+    Result pmu = control(fd, client, sub, NV2080_CTRL_CMD_GPU_GET_ENGINE_FAULT_INFO,
+                         &f, sizeof(f));
+    printf("},\"pmu_fault_source\":{\"nv2080_type\":%u,", NV2080_ENGINE_TYPE_PMU);
+    print_status(pmu);
+    fputs(",\"id\":", stdout);
+    if (ok(pmu)) printf("%u", f.mmuFaultId);
+    else fputs("null", stdout);
+    static const struct { const char *name; NvU32 type; } engines[] = {
+        {"nvdec0", NV2080_ENGINE_TYPE_NVDEC0}, {"pmu", NV2080_ENGINE_TYPE_PMU},
+        {"nvenc0", NV2080_ENGINE_TYPE_NVENC0}, {"sec2", NV2080_ENGINE_TYPE_SEC2}
+    };
+    fputs("},\"architecture\":{", stdout);
+    for (size_t i = 0; i < sizeof(engines)/sizeof(engines[0]); ++i) {
+        NV2080_CTRL_FLCN_GET_ENGINE_ARCH_PARAMS a = {.engine = engines[i].type};
+        Result arch = control(fd, client, sub, NV2080_CTRL_CMD_FLCN_GET_ENGINE_ARCH,
+                              &a, sizeof(a));
+        printf("%s\"%s\":{\"nv2080_type\":%u,", i ? "," : "", engines[i].name, engines[i].type);
+        print_status(arch);
+        fputs(",\"value\":", stdout);
+        if (ok(arch)) printf("%u", a.engineArch);
+        else fputs("null", stdout);
+        putchar('}');
+    }
+    puts("}}");
+    return ok(r) ? 0 : 2;
 }
 
 // Only these indices are queried. In particular, even a GET of LINK_ERRORS
@@ -136,6 +243,31 @@ static void engine(int fd, NvHandle client, NvHandle sub, NvU32 type,
     fputc('}', stdout);
 }
 
+// Device-wide list in driver order. A class can be listed alongside older
+// classes. Do not deduplicate, translate, or infer engine presence from it.
+static int class_list(int fd, NvHandle client, NvHandle device, const char *bdf)
+{
+    NV0080_CTRL_GPU_GET_CLASSLIST_V2_PARAMS list = {0};
+    Result r = control(fd, client, device, NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2,
+                       &list, sizeof(list));
+    int complete = ok(r) && list.numClasses <= NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE;
+    printf("{\"schema\":\"nvhw.device-classes.v1\",\"bdf\":\"%s\","
+           "\"command\":%u,", bdf, (unsigned)NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2);
+    print_status(r);
+    fputs(",\"count\":", stdout);
+    if (ok(r)) printf("%u", list.numClasses);
+    else fputs("null", stdout);
+    fputs(",\"classes\":", stdout);
+    if (complete) {
+        fputc('[', stdout);
+        for (unsigned i = 0; i < list.numClasses; ++i)
+            printf("%s%u", i ? "," : "", list.classList[i]);
+        fputc(']', stdout);
+    } else fputs("null", stdout);
+    puts("}");
+    return complete ? 0 : 2;
+}
+
 int main(int argc, char **argv)
 {
     unsigned domain, bus, slot, fn;
@@ -143,7 +275,10 @@ int main(int argc, char **argv)
     int minor = -1;
     int extended = argc == 3 && !strcmp(argv[2], "--extended");
     int link_only = argc == 3 && !strcmp(argv[2], "--link-only");
-    if ((argc != 2 && !extended && !link_only) || strlen(argv[1]) != 12 ||
+    int objects = argc == 3 && !strcmp(argv[2], "--falcons");
+    int capabilities = argc == 3 && !strcmp(argv[2], "--gr-caps");
+    int classes = argc == 3 && !strcmp(argv[2], "--classes");
+    if ((argc != 2 && !extended && !link_only && !objects && !capabilities && !classes) || strlen(argv[1]) != 12 ||
         sscanf(argv[1], "%4x:%2x:%2x.%1x", &domain, &bus, &slot, &fn) != 4 ||
         slot > 31 || fn > 7) return 2;
     snprintf(canonical, sizeof(canonical), "%04x:%02x:%02x.%x", domain, bus, slot, fn);
@@ -186,10 +321,28 @@ int main(int argc, char **argv)
     NV0080_ALLOC_PARAMETERS dev = {.deviceId = id.deviceInstance};
     NvHandle device = alloc_child(fd, client, client, NV01_DEVICE_0, &dev, sizeof(dev));
     if (!device) return 2;
+    if (classes) {
+        int status = class_list(fd, client, device, canonical);
+        close(gpu);
+        close(fd);
+        return status;
+    }
     NV2080_ALLOC_PARAMETERS subparams = {.subDeviceId = id.subdeviceInstance};
     NvHandle sub = alloc_child(fd, client, device, NV20_SUBDEVICE_0, &subparams, sizeof(subparams));
     if (!sub) return 2;
 
+    if (capabilities) {
+        gr_caps(fd, client, device, sub, canonical);
+        close(gpu);
+        close(fd);
+        return 0;
+    }
+    if (objects) {
+        int status = falcons(fd, client, sub, canonical);
+        close(gpu);
+        close(fd);
+        return status;
+    }
     if (link_only) {
         printf("{\"schema\":\"nvhw.pcie.v1\",\"bdf\":\"%s\"", canonical);
         link_info(fd, client, sub);

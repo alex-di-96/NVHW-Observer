@@ -46,6 +46,12 @@ def main(argv=None):
     gl.add_argument('--save-frames', type=Path, metavar='DIR',
                     help='save each EGL readback and CPU reference as RGBA8 in a new directory')
     gl.add_argument('--output', type=Path)
+    ffv1 = sub.add_parser('test-vulkan-ffv1', help='compare Vulkan compute FFV1 with CPU in both directions')
+    ffv1.add_argument('--bdf', required=True)
+    ffv1.add_argument('--ffmpeg', default='ffmpeg', help='FFmpeg with FFV1 Vulkan support')
+    ffv1.add_argument('--reference-ffmpeg', default='ffmpeg', help='FFmpeg with CPU FFV1 support')
+    ffv1.add_argument('--icd', type=Path, default=Path('/usr/share/vulkan/icd.d/nvidia_icd.json'))
+    ffv1.add_argument('--output', type=Path)
     h264 = sub.add_parser('test-h264', help='verify four H.264 frames with explicit CUVID and NVENC')
     h264.add_argument('--bdf', required=True, help='full NVIDIA PCI BDF')
     h264.add_argument('--sample', required=True, type=Path, help='640x480 8-bit 4:2:0 elementary H.264')
@@ -56,6 +62,8 @@ def main(argv=None):
                       help='also collect NVIDIA RM engine, class and runlist evidence with codec_routes')
     h264.add_argument('--rm-extended', action='store_true',
                       help='include PCIe and all R580 video engine types (missing MMU routes can log NVRM messages)')
+    h264.add_argument('--rm-falcons', action='store_true',
+                      help='include --rm-extended and sample constructed Falcons and PMU around each codec')
     top = sub.add_parser('analyze-codec-top', help='decode a pre-OS codec device-table capture')
     top.add_argument('--profile', required=True, choices=tuple(PROFILES))
     top.add_argument('log', type=Path)
@@ -63,6 +71,12 @@ def main(argv=None):
     top.add_argument('--routing', action='store_true',
                      help='include valid TOP fault IDs and interrupt/reset bit indices')
     top.add_argument('--output', type=Path)
+    falcons = sub.add_parser('analyze-falcons', help='compare three checkpoints in a saved test-h264 report')
+    falcons.add_argument('report', type=Path)
+    falcons.add_argument('--output', type=Path)
+    imports = sub.add_parser('analyze-gsp-import', help='check HWTGSP1 R580 import logs offline')
+    imports.add_argument('log', type=Path)
+    imports.add_argument('--output', type=Path)
     log = sub.add_parser('analyze-v6', help='offline archived TU102 v6 log analysis')
     log.add_argument('log', type=Path)
     log.add_argument('--efi-sha256', required=True, type=sha_arg)
@@ -74,16 +88,31 @@ def main(argv=None):
     passive.add_argument('--output', type=Path)
     args = parser.parse_args(argv)
     try:
+        if args.command == 'analyze-falcons':
+            from .falcon_compare import analyze
+            emit(analyze(args.report), args.output)
+            return 0
+        if args.command == 'analyze-gsp-import':
+            from .gsp_import import analyze
+            emit(analyze(args.log), args.output)
+            return 0
         if args.command == 'analyze-codec-top':
             from .codec_top import parse
             value = parse(args.log.read_bytes(), args.run_id, args.profile, routing=args.routing)
             emit(value, args.output)
             return 2 if value.get('status') == 'unavailable' else 0
+        if args.command == 'test-vulkan-ffv1':
+            from .vulkan_ffv1 import run
+            result = run(args.bdf, args.ffmpeg, args.reference_ffmpeg, args.icd)
+            emit(result, args.output)
+            return 0 if all(r['status'] == 'pass' for r in result['ffv1'].values()) else 2
         if args.command in ('test-opengl', 'test-h264'):
             from .functional import run_opengl
             pair = None
             if args.command == 'test-h264':
                 from .h264 import finish_pair, prepare_pair, run_h264
+                if args.rm_falcons and args.rm_helper is None:
+                    raise ValueError('--rm-falcons requires --rm-helper')
                 if args.rm_extended and args.rm_helper is None:
                     raise ValueError('--rm-extended requires --rm-helper')
                 if bool(args.uefi_top) != bool(args.top_profile):
@@ -99,7 +128,8 @@ def main(argv=None):
             stream = args.output.open('x', encoding='utf-8') if args.output else None
             try:
                 if args.command == 'test-h264':
-                    value = run_h264(args.bdf, args.sample, args.rm_helper, rm_extended=args.rm_extended)
+                    value = run_h264(args.bdf, args.sample, args.rm_helper,
+                                     rm_extended=args.rm_extended, rm_falcons=args.rm_falcons)
                     if pair:
                         try:
                             finish_pair(value, *pair)
@@ -112,6 +142,8 @@ def main(argv=None):
                         passed = False
                     if args.rm_helper:
                         passed = passed and value['stages'].get('rm_routes', {}).get('status') == 'ok'
+                    if args.rm_falcons:
+                        passed = passed and value.get('falcon_rows_equal') is not None
                 else:
                     value = run_opengl(args.bdf, args.timeout, args.backend, args.display,
                                        args.provider, args.interop, save_frames=args.save_frames)

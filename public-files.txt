@@ -18,6 +18,8 @@ docs/research/2026-11-18-lifecycle-m3-summary.json
 docs/research/2026-11-18-lifecycle-m3.md
 docs/research/2026-12-17-cmp50hx-fifo.json
 docs/research/2026-12-17-cmp50hx-fifo.md
+docs/research/2026-12-19-tu102-video.json
+docs/research/2026-12-19-tu102-video.md
 docs/sources.md
 docs/usage.md
 legacy-v6-provenance.json
@@ -26,8 +28,10 @@ pyproject.toml
 src/nvhw_observer/__init__.py
 src/nvhw_observer/__main__.py
 src/nvhw_observer/codec_top.py
+src/nvhw_observer/falcon_compare.py
 src/nvhw_observer/functional.py
 src/nvhw_observer/glx.py
+src/nvhw_observer/gsp_import.py
 src/nvhw_observer/h264.py
 src/nvhw_observer/inventory.py
 src/nvhw_observer/legacy_v6/__init__.py
@@ -37,9 +41,11 @@ src/nvhw_observer/opengl.py
 src/nvhw_observer/passive_m1.py
 src/nvhw_observer/profiles.py
 src/nvhw_observer/report.py
+src/nvhw_observer/vulkan_ffv1.py
 tests/test_authority.py
 tests/test_codec_top.py
 tests/test_glx.py
+tests/test_gsp_import.py
 tests/test_h264.py
 tests/test_m1.py
 tests/test_m2.py
@@ -49,10 +55,12 @@ tests/test_project.py
 tests/test_qemu_plan.py
 tests/test_release.py
 tests/test_sha256.py
+tests/test_vulkan_ffv1.py
 tools/codec_routes.c
 tools/cuvid_create_matrix.c
 tools/h264_create.c
 tools/release.py
+tools/vk_h264_profiles.c
 uefi/README.md
 uefi/build.py
 uefi/mock_successor.c
