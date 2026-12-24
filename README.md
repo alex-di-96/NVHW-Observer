@@ -19,6 +19,8 @@ work** separate. Development preview **0.2.0.dev0** for Linux; Python 3.10+.
 engines, hardware RT and OpenGL remain separate result fields. A successful
 capture or render cannot turn unmeasured features into PASS.
 
+**24 December 2026 · Display and H.264.** The GTX 1060 passed both video checks before Xorg with the monitor on Intel. On a cold CMP 70HX boot we checked both codecs before VKMS, before Xorg with VKMS and on the desktop. All three stages returned the same 94 classes and no H.264 frames. Compare display resources, class lists and verified frames separately. [Three-board results](docs/research/2026-12-24-display-video.md) · [Repeat the checks](docs/usage.md#display-ownership-and-device-classes)
+
 **19 December 2026 · TU102 video tests.** Two class-list queries returned the same 81 IDs on a CMP 50HX. FFV1 passed in both directions on Vulkan compute. H.264 CUVID and NVENC failed. CPU decoding plus YOLO11n on the GPU processed all 28,800 frames in a one-minute, eight-input file test. [Report](docs/research/2026-12-19-tu102-video.md) · [Measurements](docs/research/2026-12-19-tu102-video.json) · [Community credits](docs/sources.md#video-comparisons-and-community-credits)
 
 **17 December 2026 · Help compare TU102 and GA104.** On a CMP 50HX, SEC2 was missing from the application engine list but still had an MMU source ID. Video engines returned 0x57. We are looking for a four-frame H.264 comparison on an RTX 2080 Ti or a Turing Quadro RTX 6000. [Findings](docs/research/2026-12-17-cmp50hx-fifo.md) · [Linux comparison kit](https://github.com/alex-di-96/NVHW-Observer/releases/tag/findings-2026-12-17) · [Earlier M3 results](docs/research/2026-11-18-lifecycle-m3.md)

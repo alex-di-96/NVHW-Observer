@@ -12,6 +12,7 @@
 #include "nvos.h"
 #include "nv_escape.h"
 #include "nv-ioctl-numbers.h"
+#include "class/cl0073.h"
 #include "class/cl0080.h"
 #include "class/cl2080.h"
 #include "class/cl2080_notification.h"
@@ -245,27 +246,87 @@ static void engine(int fd, NvHandle client, NvHandle sub, NvU32 type,
 
 // Device-wide list in driver order. A class can be listed alongside older
 // classes. Do not deduplicate, translate, or infer engine presence from it.
-static int class_list(int fd, NvHandle client, NvHandle device, const char *bdf)
+static void print_ids(const NvU32 *ids, NvU32 count)
 {
-    NV0080_CTRL_GPU_GET_CLASSLIST_V2_PARAMS list = {0};
+    fputc('[', stdout);
+    for (NvU32 i = 0; i < count; ++i) printf("%s%u", i ? "," : "", ids[i]);
+    fputc(']', stdout);
+}
+
+static int device_classes(int fd, NvHandle client, NvHandle device, const char *bdf,
+                          NV0080_CTRL_GPU_GET_CLASSLIST_V2_PARAMS *list)
+{
     Result r = control(fd, client, device, NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2,
-                       &list, sizeof(list));
-    int complete = ok(r) && list.numClasses <= NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE;
+                       list, sizeof(*list));
+    int complete = ok(r) && list->numClasses <= NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE;
     printf("{\"schema\":\"nvhw.device-classes.v1\",\"bdf\":\"%s\","
            "\"command\":%u,", bdf, (unsigned)NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2);
     print_status(r);
     fputs(",\"count\":", stdout);
-    if (ok(r)) printf("%u", list.numClasses);
+    if (ok(r)) printf("%u", list->numClasses);
     else fputs("null", stdout);
     fputs(",\"classes\":", stdout);
-    if (complete) {
-        fputc('[', stdout);
-        for (unsigned i = 0; i < list.numClasses; ++i)
-            printf("%s%u", i ? "," : "", list.classList[i]);
-        fputc(']', stdout);
-    } else fputs("null", stdout);
-    puts("}");
+    if (complete) print_ids(list->classList, list->numClasses);
+    else fputs("null", stdout);
+    fputc('}', stdout);
     return complete ? 0 : 2;
+}
+
+static int class_list(int fd, NvHandle client, NvHandle device, const char *bdf)
+{
+    NV0080_CTRL_GPU_GET_CLASSLIST_V2_PARAMS list = {0};
+    int status = device_classes(fd, client, device, bdf, &list);
+    fputc('\n', stdout);
+    return status;
+}
+
+static int contains_id(const NvU32 *values, unsigned count, NvU32 id)
+{
+    for (unsigned i = 0; i < count; ++i)
+        if (values[i] == id) return 1;
+    return 0;
+}
+
+// NVKMS reads the two-call list. Keep both replies and compare with the
+// single-call form used by --classes on the same device handle.
+static int display_classes(int fd, NvHandle client, NvHandle device, const char *bdf)
+{
+    NV0080_CTRL_GPU_GET_CLASSLIST_PARAMS old = {0};
+    NV0080_CTRL_GPU_GET_CLASSLIST_V2_PARAMS current = {0};
+    NvU32 buffer[NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE] = {0};
+    const NvU32 cmd = NV0080_CTRL_CMD_GPU_GET_CLASSLIST;
+    Result query = control(fd, client, device, cmd, &old, sizeof(old));
+    NvU32 count = old.numClasses;
+    int attempted = ok(query) && count && count <= NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE;
+    Result fill = {0};
+    printf("{\"schema\":\"nvhw.display-classes.v1\",\"bdf\":\"%s\","
+           "\"command\":%u,\"query\":{", bdf, cmd);
+    print_status(query);
+    if (ok(query)) printf(",\"count\":%u", count);
+    fputs("},\"fill\":", stdout);
+    if (attempted) {
+        old.classList = buffer;
+        fill = control(fd, client, device, cmd, &old, sizeof(old));
+        fputc('{', stdout);
+        print_status(fill);
+        if (ok(fill)) printf(",\"count\":%u", old.numClasses);
+        fputc('}', stdout);
+    } else fputs("null", stdout);
+    int full = attempted && ok(fill) && count == old.numClasses;
+    fputs(",\"classes\":", stdout);
+    if (full) print_ids(buffer, count);
+    else fputs("null", stdout);
+    fputs(",\"v2\":", stdout);
+    int rc = device_classes(fd, client, device, bdf, &current);
+    int same = full && rc == 0 && count == current.numClasses &&
+               !memcmp(buffer, current.classList, count * sizeof(*buffer));
+    fputs(",\"order_equal\":", stdout);
+    fputs(!full || rc ? "null" : (same ? "true" : "false"), stdout);
+    fputs(",\"nv04_display_common\":", stdout);
+    fputs(!same ? "null" : (contains_id(buffer, count, NV04_DISPLAY_COMMON) ?
+                             "true" : "false"), stdout);
+    puts("}");
+    return same ? 0 : 2;
 }
 
 int main(int argc, char **argv)
@@ -277,8 +338,9 @@ int main(int argc, char **argv)
     int link_only = argc == 3 && !strcmp(argv[2], "--link-only");
     int objects = argc == 3 && !strcmp(argv[2], "--falcons");
     int capabilities = argc == 3 && !strcmp(argv[2], "--gr-caps");
+    int display = argc == 3 && !strcmp(argv[2], "--display-classes");
     int classes = argc == 3 && !strcmp(argv[2], "--classes");
-    if ((argc != 2 && !extended && !link_only && !objects && !capabilities && !classes) || strlen(argv[1]) != 12 ||
+    if ((argc != 2 && !extended && !link_only && !objects && !capabilities && !classes && !display) || strlen(argv[1]) != 12 ||
         sscanf(argv[1], "%4x:%2x:%2x.%1x", &domain, &bus, &slot, &fn) != 4 ||
         slot > 31 || fn > 7) return 2;
     snprintf(canonical, sizeof(canonical), "%04x:%02x:%02x.%x", domain, bus, slot, fn);
@@ -321,8 +383,9 @@ int main(int argc, char **argv)
     NV0080_ALLOC_PARAMETERS dev = {.deviceId = id.deviceInstance};
     NvHandle device = alloc_child(fd, client, client, NV01_DEVICE_0, &dev, sizeof(dev));
     if (!device) return 2;
-    if (classes) {
-        int status = class_list(fd, client, device, canonical);
+    if (classes || display) {
+        int status = display ? display_classes(fd, client, device, canonical) :
+                               class_list(fd, client, device, canonical);
         close(gpu);
         close(fd);
         return status;

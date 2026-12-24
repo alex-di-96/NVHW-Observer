@@ -1,5 +1,11 @@
 # Changelog
 
+## Display and H.264 controls — 2026-12-24
+
+- Added `inspect-display` to identify Linux KMS owners, resource counts, limits and configured modes.
+- Added `codec-routes --display-classes` to compare ordered R580 class lists on one device handle.
+- Compared the [GTX 1060, CMP 50HX and CMP 70HX](docs/research/2026-12-24-display-video.md) using the same four H.264 frames. Repeated the checks at three stages of a cold CMP 70HX boot.
+
 ## TU102 classes and video measurements — 2026-12-19
 
 - Added `codec-routes --classes`, `--gr-caps` and `--falcons` for separate R580 observations.

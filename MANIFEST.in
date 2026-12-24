@@ -20,6 +20,8 @@ include docs/research/2026-12-17-cmp50hx-fifo.json
 include docs/research/2026-12-17-cmp50hx-fifo.md
 include docs/research/2026-12-19-tu102-video.json
 include docs/research/2026-12-19-tu102-video.md
+include docs/research/2026-12-24-display-video.json
+include docs/research/2026-12-24-display-video.md
 include docs/sources.md
 include docs/usage.md
 include legacy-v6-provenance.json
@@ -28,6 +30,7 @@ include pyproject.toml
 include src/nvhw_observer/__init__.py
 include src/nvhw_observer/__main__.py
 include src/nvhw_observer/codec_top.py
+include src/nvhw_observer/display.py
 include src/nvhw_observer/falcon_compare.py
 include src/nvhw_observer/functional.py
 include src/nvhw_observer/glx.py
@@ -42,8 +45,10 @@ include src/nvhw_observer/passive_m1.py
 include src/nvhw_observer/profiles.py
 include src/nvhw_observer/report.py
 include src/nvhw_observer/vulkan_ffv1.py
+include tests/display_classes_mock.c
 include tests/test_authority.py
 include tests/test_codec_top.py
+include tests/test_display.py
 include tests/test_glx.py
 include tests/test_gsp_import.py
 include tests/test_h264.py

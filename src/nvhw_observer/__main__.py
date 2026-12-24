@@ -31,6 +31,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='NVHW-observer research tools')
     parser.add_argument('--version', action='version', version='%(prog)s '+__version__)
     sub = parser.add_subparsers(dest='command', required=True)
+    display = sub.add_parser('inspect-display', help='read Linux DRM primary nodes and configured modes')
+    display.add_argument('--output', type=Path)
     inv = sub.add_parser('inventory', help='PCI identity only; no BAR/config/ROM access')
     inv.add_argument('--pci-root', type=Path, default=Path('/sys/bus/pci/devices'))
     inv.add_argument('--output', type=Path)
@@ -162,6 +164,10 @@ def main(argv=None):
         elif args.command == 'profiles':
             value = {'schema': 'hwt.profile-catalog.v1', 'profiles': CATALOG}
             code = 0
+        elif args.command == 'inspect-display':
+            from .display import collect as collect_display
+            value = collect_display()
+            code = 2 if value['errors'] else 0
         elif args.command == 'inventory':
             value = collect(args.pci_root)
             validate(value)

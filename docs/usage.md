@@ -360,6 +360,25 @@ cc -std=c11 -O2 tools/vk_h264_profiles.c -lvulkan -o vk-h264-profiles
 ./vk-h264-profiles 0000:01:00.0 --check-queue decode
 ```
 
+## Display ownership and device classes
+
+On Linux, build the [R580 helper](#driver-engine-discovery-on-the-same-gpu) from this revision. Use a fresh output directory, the full PCI address of your NVIDIA card and a four-frame sample such as the [December 19 control](https://github.com/alex-di-96/NVHW-Observer/releases/tag/findings-2026-12-19). Run each command on the same boot and keep its exit code. An unavailable check need not prevent the other measurements.
+
+```sh
+nvhw-observer inspect-display --output kms.json
+./codec-routes 0000:01:00.0 --display-classes > pair.json
+nvhw-observer test-h264 --bdf 0000:01:00.0 --sample control.h264 \
+    --rm-helper ./codec-routes --rm-extended --output video.json
+```
+
+- `inspect-display` opens Linux primary DRM nodes read-only and uses `libdrm.so.2` getters. Match the owner to your PCI address. It collects resource IDs, counts, size limits and configured CRTC sizes. It never sets a mode or copies framebuffer pixels. Display encoders here are KMS objects. Use the H.264 test for NVENC.
+- A successful zero count is a measurement. If a node is inaccessible, changes identity, or returns inconsistent resources, expect exit 2 and inspect the error. Affected nodes have `kms: null`. The two resource reads cannot detect every mode change during sampling.
+- `--display-classes` runs the count and fill requests and the V2 request on the same device handle. The helper reports `nv04_display_common` for ID 115 (0x73) only when both lists are complete and match in order. An empty initial count, an incomplete reply or a mismatch yields null and exit 2. If device setup fails, there may be no JSON.
+- Include `--rm-extended` for MMU IDs. A plain `--rm-helper` run omits that field. Extended queries may produce driver messages for missing engines. The H.264 command can return 2 with a complete report if a codec is unsupported.
+- In the H.264 report, compare `fault_source` separately from `route` for each engine. Keep both OS and RM statuses. Share only the board, driver, module flavor, display ownership and a summary of the results in [issue #1](https://github.com/alex-di-96/NVHW-Observer/issues/1). Keep boot IDs and raw logs private.
+
+To exercise the class comparison without a GPU, compile [the mock](../tests/display_classes_mock.c) in place of `tools/codec_routes.c` with the same include paths plus `-I.` from the repository root. It runs nine cases. Only the first two produce a boolean for `nv04_display_common`, first true and then false.
+
 ## OpenGL functional check
 
 Each EGL frame reports the total pixel mismatches and the first 16 mismatched

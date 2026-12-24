@@ -1,7 +1,7 @@
 # Sources and acknowledgements
 
 This bibliography covers the development preview and the research that informed
-it, through **2026-12-19**. Thank you to the upstream authors and maintainers who
+it, through **2026-12-24**. Thank you to the upstream authors and maintainers who
 published source, specifications and reproducible experiments.
 
 Links with a commit or version identify the revision examined in our research;
@@ -100,6 +100,14 @@ that supports a new result.
 - [NVIDIA R580 GPU controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080gpu.h) and [engine type definitions](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/class/cl2080_notification.h) define the public queries and the noncontiguous NVENC IDs.
 - [R580 FIFO lookup and comparison notes](research/2026-12-17-cmp50hx-fifo.md#why-compare-these-queries) link each observation to its driver source.
 - [FFmpeg nv-codec-headers 13.0](https://github.com/FFmpeg/nv-codec-headers/tree/n13.0.19.0) supplies the headers for the optional CUVID creation probes.
+
+## Display and video controls
+
+Thanks to [stantheman0128](https://github.com/stantheman0128) for the [RTX 3070 Ti class inventory on Windows](https://github.com/nvdriver/nvdriver-windows/issues/109) and to the nvdriver contributors for the [related discussion](https://github.com/nvdriver/nvdriver/issues/2134). We count these as one external observation. It let us check the GA104 identifiers independently of our Linux 70HX runs.
+
+- NVIDIA R580.178.04 defines [NV04_DISPLAY_COMMON](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/common/sdk/nvidia/inc/class/cl0073.h#L32) and associates classes with engines in the [generated class table](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia/generated/g_gpu_class_list.c#L988-L1051).
+- The [class-list handlers](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia/src/kernel/gpu/device_ctrl.c#L55-L92) share data. The [client list](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia/src/kernel/gpu/gpu_resource_desc.c#L264-L333) can be filtered.
+- [NVKMS probe order](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia-modeset/src/nvkms-rm.c#L1695-L1751), [device allocation](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia-modeset/kapi/src/nvkms-kapi.c#L459-L478) and [device resources](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.178.04/src/nvidia-modeset/kapi/src/nvkms-kapi.c#L1151-L1197) informed our distinction between zero resources and a failed query.
 
 ## Video comparisons and community credits
 

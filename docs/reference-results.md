@@ -5,6 +5,10 @@ This distribution contains synthetic tests, not the original machine captures,
 proprietary libraries or laboratory workloads. The public unit suite does not
 independently reproduce these hardware results. Each result applies to the board, boot and driver described in its report.
 
+## 2026-12-24 update
+
+The [three-board comparison](research/2026-12-24-display-video.md) links per-engine MMU results to checked H.264 frames. The CMP 70HX cold start compares the same workload before VKMS, after its registration and in a desktop session. The [measurements](research/2026-12-24-display-video.json) separate that boot from the three primary samples.
+
 ## 2026-12-19 update
 
 The [TU102 class and video comparison](research/2026-12-19-tu102-video.md) includes the full ordered device class list, FFV1 plane checks and timings for eight software-decoded streams with YOLO11n. [Selected measurements](research/2026-12-19-tu102-video.json) include both CPU threading modes.

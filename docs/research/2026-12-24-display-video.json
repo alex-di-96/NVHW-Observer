@@ -1,0 +1,490 @@
+{
+  "schema": "nvhw.research.display-video.v1",
+  "driver": "580.178.04",
+  "samples": [
+    {
+      "board": "GTX 1060 3GB",
+      "chip": "GP106",
+      "pci_device": "10de:1c02",
+      "module": "proprietary",
+      "diagnostic_import_logging": false,
+      "classes": 105,
+      "nv04_display_common": true,
+      "a0bc": true,
+      "video": {
+        "nvdec": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 0,
+            "id": 2
+          },
+          "runlist_query": {
+            "os_error": 0,
+            "rm_status": 27,
+            "raw_runlist_id": null,
+            "runlist_id": null
+          },
+          "video_class": "0xc2b0",
+          "class_present": true,
+          "listed": true,
+          "class_count": 1,
+          "status": "pass",
+          "validated_frames": 4
+        },
+        "nvenc": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 0,
+            "id": 25
+          },
+          "runlist_query": {
+            "os_error": 0,
+            "rm_status": 27,
+            "raw_runlist_id": null,
+            "runlist_id": null
+          },
+          "video_class": "0xc2b7",
+          "class_present": true,
+          "listed": true,
+          "class_count": 1,
+          "status": "pass",
+          "validated_frames": 4,
+          "bitstream_bytes": 115991
+        }
+      }
+    },
+    {
+      "board": "CMP 50HX",
+      "chip": "TU102",
+      "pci_device": "10de:1e09",
+      "module": "open",
+      "diagnostic_import_logging": true,
+      "classes": 81,
+      "nv04_display_common": false,
+      "a0bc": true,
+      "video": {
+        "nvdec": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "runlist_query": null,
+          "video_class": "0xc4b0",
+          "class_present": false,
+          "listed": false,
+          "class_count": 0,
+          "status": "unsupported",
+          "validated_frames": 0
+        },
+        "nvenc": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "runlist_query": null,
+          "video_class": "0xc4b7",
+          "class_present": false,
+          "listed": false,
+          "class_count": 0,
+          "status": "unsupported",
+          "validated_frames": 0
+        }
+      }
+    },
+    {
+      "board": "CMP 70HX",
+      "chip": "GA104",
+      "pci_device": "10de:248a",
+      "module": "open",
+      "diagnostic_import_logging": false,
+      "classes": 94,
+      "nv04_display_common": false,
+      "a0bc": true,
+      "video": {
+        "nvdec": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "runlist_query": null,
+          "video_class": "0xc7b0",
+          "class_present": false,
+          "listed": false,
+          "class_count": 0,
+          "status": "unsupported",
+          "validated_frames": 0
+        },
+        "nvenc": {
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "runlist_query": null,
+          "video_class": "0xc7b7",
+          "class_present": false,
+          "listed": false,
+          "class_count": 0,
+          "status": "unsupported",
+          "validated_frames": 0
+        }
+      }
+    }
+  ],
+  "input_h264_sha256": "b33431c7ced8c588bd71a7c2c755d6af2a970c89c535bff3aa03e46b41318f0e",
+  "r580_display_class_ids": {
+    "TU102": [
+      "0x0073",
+      "0xc371",
+      "0xc372",
+      "0xc570",
+      "0xc573",
+      "0xc57a",
+      "0xc57b",
+      "0xc57d",
+      "0xc57e"
+    ],
+    "GA104": [
+      "0x0073",
+      "0xc372",
+      "0xc670",
+      "0xc671",
+      "0xc673",
+      "0xc67a",
+      "0xc67b",
+      "0xc67d",
+      "0xc67e",
+      "0xc77f"
+    ]
+  },
+  "external_control": {
+    "board": "RTX 3070 Ti",
+    "platform": "Windows 610.88",
+    "source": "https://github.com/nvdriver/nvdriver-windows/issues/109",
+    "display_class_matches": 10,
+    "workload": "not_measured"
+  },
+  "separate_70hx_boot": {
+    "kms": [
+      {
+        "owner": "CMP 70HX",
+        "counts": {
+          "crtcs": 0,
+          "encoders": 0,
+          "connectors": 0
+        },
+        "limits": {
+          "min_width": 0,
+          "max_width": 0,
+          "min_height": 0,
+          "max_height": 0
+        },
+        "configured_modes": []
+      },
+      {
+        "owner": "Intel",
+        "counts": {
+          "crtcs": 3,
+          "encoders": 3,
+          "connectors": 3
+        },
+        "limits": {
+          "min_width": 0,
+          "max_width": 16384,
+          "min_height": 0,
+          "max_height": 16384
+        },
+        "configured_modes": [
+          [
+            1920,
+            1080
+          ]
+        ]
+      },
+      {
+        "owner": "VKMS",
+        "counts": {
+          "crtcs": 1,
+          "encoders": 1,
+          "connectors": 1
+        },
+        "limits": {
+          "min_width": 10,
+          "max_width": 8192,
+          "min_height": 10,
+          "max_height": 8192
+        },
+        "configured_modes": [
+          [
+            1024,
+            768
+          ]
+        ]
+      }
+    ],
+    "class_lists_in_same_order": true,
+    "class_count": 94,
+    "nv04_display_common": false,
+    "repeated_calls": {
+      "create": {
+        "status": 801,
+        "calls": 3,
+        "handles": 0
+      },
+      "encoder": {
+        "status": 2,
+        "calls": 3,
+        "handles": 0
+      },
+      "encoder_gl": {
+        "status": 2,
+        "calls": 3,
+        "handles": 0
+      }
+    },
+    "jpeg_mapped_frames": 2
+  },
+  "cold_70hx": {
+    "board": "CMP 70HX",
+    "power_disconnected_s_min_reported_by_operator": 60,
+    "kernel": "7.0.0-56-generic",
+    "module": "open",
+    "driver": "580.178.04",
+    "input_h264_sha256": "b33431c7ced8c588bd71a7c2c755d6af2a970c89c535bff3aa03e46b41318f0e",
+    "journal_monotonic_s": {
+      "nvidia_drm": 2.972555,
+      "early_start": 6.267983,
+      "early_end": 8.459698,
+      "vkms": 8.511555,
+      "virtual_start": 8.522305,
+      "virtual_end": 9.806995,
+      "lightdm_start": 9.808063
+    },
+    "phases": [
+      {
+        "stage": "early",
+        "xorg_running": false,
+        "uptime_s": [
+          6.29,
+          8.44
+        ],
+        "before_after_match": true,
+        "kms": {
+          "nvidia": {
+            "counts": [
+              0,
+              0,
+              0
+            ],
+            "modes": []
+          },
+          "intel": {
+            "counts": [
+              3,
+              3,
+              3
+            ],
+            "modes": [
+              [
+                1920,
+                1080
+              ]
+            ]
+          }
+        },
+        "display_active": "Disabled",
+        "display_attached": "No",
+        "classes": 94,
+        "nv04_display_common": false,
+        "host_rows": 30,
+        "kernel_display_descriptors": 0,
+        "nvdec": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "nvenc": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "sec2_mmu_id": 14
+      },
+      {
+        "stage": "virtual",
+        "xorg_running": false,
+        "uptime_s": [
+          8.53,
+          9.79
+        ],
+        "before_after_match": true,
+        "kms": {
+          "vkms": {
+            "counts": [
+              1,
+              1,
+              1
+            ],
+            "modes": [
+              [
+                1024,
+                768
+              ]
+            ]
+          },
+          "nvidia": {
+            "counts": [
+              0,
+              0,
+              0
+            ],
+            "modes": []
+          },
+          "intel": {
+            "counts": [
+              3,
+              3,
+              3
+            ],
+            "modes": [
+              [
+                1920,
+                1080
+              ]
+            ]
+          }
+        },
+        "display_active": "Disabled",
+        "display_attached": "No",
+        "classes": 94,
+        "nv04_display_common": false,
+        "host_rows": 30,
+        "kernel_display_descriptors": 0,
+        "nvdec": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "nvenc": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "sec2_mmu_id": 14
+      },
+      {
+        "stage": "desktop",
+        "xorg_running": true,
+        "uptime_s": [
+          24.64,
+          25.95
+        ],
+        "before_after_match": true,
+        "kms": {
+          "vkms": {
+            "counts": [
+              1,
+              1,
+              1
+            ],
+            "modes": [
+              [
+                1024,
+                768
+              ]
+            ]
+          },
+          "nvidia": {
+            "counts": [
+              0,
+              0,
+              0
+            ],
+            "modes": []
+          },
+          "intel": {
+            "counts": [
+              3,
+              3,
+              3
+            ],
+            "modes": [
+              [
+                1920,
+                1080
+              ]
+            ]
+          }
+        },
+        "display_active": "Disabled",
+        "display_attached": "No",
+        "classes": 94,
+        "nv04_display_common": false,
+        "host_rows": 30,
+        "kernel_display_descriptors": 0,
+        "nvdec": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "nvenc": {
+          "listed": false,
+          "class_count": 0,
+          "fault_source": {
+            "os_error": 0,
+            "rm_status": 87,
+            "id": null
+          },
+          "status": "unsupported",
+          "verified_frames": 0
+        },
+        "sec2_mmu_id": 14
+      }
+    ],
+    "desktop_extra": {
+      "randr_provider_warning": "BadValue",
+      "opengl_pixels": 8192,
+      "cuda_gl_bytes": 65536,
+      "gl_video_events_equal_to_previous_boot": true,
+      "compute_words": 64,
+      "ray_results": 6144,
+      "mismatches": 0,
+      "rt_executable_count": 0,
+      "compute_executable_count": 1,
+      "dedicated_rt_proven": false
+    }
+  }
+}
